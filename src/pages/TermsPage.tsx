@@ -11,13 +11,17 @@ import { useAuth } from '@/hooks/useAuth'
 import { invalidatePatient, usePatient, useUpdatePatient } from '@/hooks/usePatients'
 import { usePatientTerms } from '@/hooks/usePatientTerms'
 import { CONSENT_TERMS, type TermKey, type TermValues } from '@/lib/consentTerms'
-import { formatCpf, isValidCpf, maskCpf, normalizeCpf } from '@/lib/cpf'
+import { documentoCompleto, documentoMascarado, documentoParaSalvar, documentoValido, lerDocumento, nomeDocumento } from '@/lib/paisFormato'
+import { DocumentoInput } from '@/components/ui/PaisInputs'
 import { updateOwnCrefito } from '@/services/auth.service'
 import { toast } from '@/stores/toast.store'
 import type { PatientListItem } from '@/types/patient'
 
 const checkLabel = 'flex min-h-11 items-center gap-3 text-sm font-medium text-ink'
-const CPF_ERROR = 'CPF inválido. Confira os números.'
+function erroDocumento(valor: string): string | undefined {
+  if (!documentoCompleto(valor) || documentoValido(valor)) return undefined
+  return lerDocumento(valor).pais === 'BR' ? 'CPF inválido. Confira os números.' : 'Documento inválido. Confira os números.'
+}
 const WIDE_MEDIA = '(min-width: 768px)'
 
 /** Tablet/desktop: navegação lateral. Os termos são recolhíveis em todas as larguras. */
@@ -87,14 +91,14 @@ export function TermsPage() {
   }
 
   function saveCpf() {
-    if (!patient || detail?.cpf || !isValidCpf(cpfInput)) return
+    if (!patient || detail?.cpf || !documentoValido(cpfInput)) return
     const id = patient.id
     updatePatient.mutate(
-      { id, input: { cpf: normalizeCpf(cpfInput) } },
+      { id, input: { cpf: documentoParaSalvar(cpfInput) } },
       {
         onSuccess: () => {
           invalidatePatient(qc, id)
-          toast('CPF salvo no cadastro do paciente.', 'success')
+          toast(`${nomeDocumento(cpfInput)} salvo no cadastro do paciente.`, 'success')
         },
       },
     )
@@ -111,15 +115,13 @@ export function TermsPage() {
     }
   }
 
-  const cpfDigits = normalizeCpf(cpfInput)
-  const guardianDigits = normalizeCpf(guardianCpf)
 
   const values: TermValues = {
     patientName: patient?.name ?? '',
-    patientCpf: detail?.cpf || cpfDigits,
+    patientCpf: detail?.cpf || cpfInput,
     therapistName,
     crefito,
-    guardian: guardianOn ? { name: guardianName, cpf: guardianDigits } : null,
+    guardian: guardianOn ? { name: guardianName, cpf: guardianCpf } : null,
   }
   const resetKey = `${patient?.id ?? 'none'}|${guardianOn ? 'resp' : 'pac'}`
 
@@ -135,21 +137,18 @@ export function TermsPage() {
 
         {patient ? (
           detail?.cpf ? (
-            <p className="text-sm text-muted">{`CPF: ${maskCpf(detail.cpf)}`}</p>
+            <p className="text-sm text-muted">{`${nomeDocumento(detail.cpf)}: ${documentoMascarado(detail.cpf)}`}</p>
           ) : (
-            <Input
-              label="CPF do paciente"
-              inputMode="numeric"
-              placeholder="000.000.000-00"
-              maxLength={14}
-              value={formatCpf(cpfInput)}
-              onChange={(e) => setCpfInput(e.target.value)}
+            <DocumentoInput
+              label="CPF / Documento do paciente"
+              value={cpfInput}
+              onChange={setCpfInput}
               onBlur={saveCpf}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') saveCpf()
               }}
               hint="Será salvo no cadastro do paciente e usado em todos os termos."
-              error={cpfDigits.length === 11 && !isValidCpf(cpfInput) ? CPF_ERROR : undefined}
+              error={erroDocumento(cpfInput)}
             />
           )
         ) : null}
@@ -197,14 +196,11 @@ export function TermsPage() {
               value={guardianName}
               onChange={(e) => setGuardianName(e.target.value)}
             />
-            <Input
-              label="CPF do responsável"
-              inputMode="numeric"
-              placeholder="000.000.000-00"
-              maxLength={14}
-              value={formatCpf(guardianCpf)}
-              onChange={(e) => setGuardianCpf(e.target.value)}
-              error={guardianDigits.length === 11 && !isValidCpf(guardianCpf) ? CPF_ERROR : undefined}
+            <DocumentoInput
+              label="CPF / Documento do responsável"
+              value={guardianCpf}
+              onChange={setGuardianCpf}
+              error={erroDocumento(guardianCpf)}
             />
           </div>
         ) : null}

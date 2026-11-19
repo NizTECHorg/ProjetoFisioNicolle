@@ -3,12 +3,15 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase/client'
 import { confirmFromInitialUrl, initialUrlHasAuthCallback } from '@/lib/auth/confirmCallback'
-import { fetchProfile, signOut as authSignOut } from '@/services/auth.service'
+import { fetchProfile, setActiveSpace, signOut as authSignOut } from '@/services/auth.service'
 import { fetchMembership } from '@/services/team.service'
 import { isPendingTherapist } from '@/lib/accountAccess'
 import { apagarTodosRascunhos } from '@/lib/rascunhosLocais'
 import { AuthContext, type AuthContextValue } from '@/hooks/useAuth'
-import type { ClinicProfile, Membership } from '@/types/account'
+import type { AccountSpace, ClinicProfile, Membership } from '@/types/account'
+
+/** Avisa as outras abas que o lado mudou (senão uma aba antiga criaria dados no lado errado). */
+const CANAL_LADO = 'fluxo-lado-da-conta'
 
 interface AuthProviderProps {
   children: React.ReactNode
@@ -97,6 +100,30 @@ export function AuthProvider({ children }: AuthProviderProps) {
     window.setTimeout(apagarTodosRascunhos, 0)
   }, [queryClient])
 
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const canal = new BroadcastChannel(CANAL_LADO)
+    canal.onmessage = () => window.location.reload()
+    return () => canal.close()
+  }, [])
+
+  const switchSpace = useCallback(
+    async (space: AccountSpace) => {
+      await setActiveSpace(space)
+      queryClient.clear()
+      try {
+        const canal = new BroadcastChannel(CANAL_LADO)
+        canal.postMessage(space)
+        canal.close()
+      } catch {
+        /* navegador sem BroadcastChannel: só esta aba recarrega */
+      }
+      // Recarrega do zero: nada do outro lado fica em memória.
+      window.location.assign('/painel')
+    },
+    [queryClient],
+  )
+
   const reloadProfile = useCallback(async () => {
     if (!userId) return
     const nextProfile = await fetchProfile(userId)
@@ -119,8 +146,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
         !(profile.accountType === 'fisioterapeuta' && membership === null),
       signOut,
       reloadProfile,
+      switchSpace,
     }),
-    [session, profile, membership, sessionLoaded, profileLoading, signOut, reloadProfile],
+    [session, profile, membership, sessionLoaded, profileLoading, signOut, reloadProfile, switchSpace],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

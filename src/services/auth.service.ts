@@ -22,7 +22,7 @@ import {
   type RegisterFormData,
 } from '@/schemas/auth.schema'
 import { fetchMembership } from '@/services/team.service'
-import type { AccountType, ClinicProfile } from '@/types/account'
+import type { AccountSpace, AccountType, ClinicProfile } from '@/types/account'
 
 const ACCOUNT_TYPES = new Set<AccountType>(['autonomo', 'empresa', 'fisioterapeuta'])
 
@@ -34,6 +34,7 @@ interface ProfileRow {
   avatar_url: string | null
   is_active: boolean
   account_type: string | null
+  active_space?: string | null
   crefito?: string | null
   created_at: string
   updated_at: string
@@ -46,6 +47,17 @@ function mapAccountType(value: string | null): AccountType {
   return 'autonomo'
 }
 
+function accountTypes(row: ProfileRow): Pick<ClinicProfile, 'accountType' | 'realAccountType' | 'activeSpace'> {
+  const realAccountType = mapAccountType(row.account_type)
+  const activeSpace: AccountSpace =
+    realAccountType === 'fisioterapeuta' && row.active_space === 'autonomo' ? 'autonomo' : 'principal'
+  return {
+    realAccountType,
+    activeSpace,
+    accountType: activeSpace === 'autonomo' ? 'autonomo' : realAccountType,
+  }
+}
+
 function mapClinicProfile(row: ProfileRow): ClinicProfile {
   return {
     id: row.id,
@@ -54,7 +66,7 @@ function mapClinicProfile(row: ProfileRow): ClinicProfile {
     role: row.role,
     avatarUrl: row.avatar_url,
     isActive: row.is_active,
-    accountType: mapAccountType(row.account_type),
+    ...accountTypes(row),
     crefito: row.crefito ?? '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -152,18 +164,37 @@ export async function signOut(): Promise<void> {
   }
 }
 
+const PROFILE_COLUMNS = 'id, full_name, email, role, avatar_url, is_active, account_type, crefito, created_at, updated_at'
+
 export async function fetchProfile(userId: string): Promise<ClinicProfile | null> {
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('profiles')
-    .select('id, full_name, email, role, avatar_url, is_active, account_type, crefito, created_at, updated_at')
+    .select(`${PROFILE_COLUMNS}, active_space`)
     .eq('id', userId)
     .maybeSingle()
+
+  // 42703 = coluna inexistente: o SQL do lado autônomo ainda não rodou. Entra sem ele.
+  if (error?.code === '42703') {
+    ;({ data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle())
+  }
 
   if (error || !data) {
     return null
   }
 
   return mapClinicProfile(data as ProfileRow)
+}
+
+/** Troca o lado ativo (fisioterapeuta de empresa: empresa ⇄ autônomo). */
+export async function setActiveSpace(space: AccountSpace): Promise<void> {
+  const { error } = await supabase.rpc('set_active_space', { p_space: space })
+  if (error) {
+    throw new Error(
+      error.code === 'PGRST202'
+        ? 'Falta rodar o SQL do lado autônomo no Supabase.'
+        : 'Não foi possível trocar de conta. Tente de novo.',
+    )
+  }
 }
 
 export async function updateOwnName(userId: string, fullName: string): Promise<void> {

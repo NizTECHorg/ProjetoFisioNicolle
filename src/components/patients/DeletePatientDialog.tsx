@@ -45,7 +45,6 @@ export function DeletePatientDialog({
         <p className="text-sm text-ink">
           Serão apagados: sessões, avaliações, evoluções, metas, imagens, PDFs, relatórios da IA e cobranças.
         </p>
-        <p className="text-sm text-muted">Eventos já enviados ao Google Agenda continuam lá.</p>
         <Input
           label="Digite o nome do paciente para confirmar"
           id="delete-patient-confirm-name"

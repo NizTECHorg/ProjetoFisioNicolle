@@ -11,7 +11,7 @@ export function validarContato(nome: string, numero: string): ContatoValidado {
   const limpo = nome.trim().slice(0, CONTATO_NOME_MAX)
   if (!limpo) return { ok: false, erro: 'Escreva o nome da pessoa.' }
   const resolvido = resolveWhatsAppDigits(numero)
-  if (!resolvido.ok) return { ok: false, erro: 'Use DDD + número, ex.: 11 91234-5678.' }
+  if (!resolvido.ok) return { ok: false, erro: 'Número incompleto. Confira o país e os dígitos.' }
   return { ok: true, nome: limpo, digits: resolvido.digits }
 }
 

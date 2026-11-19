@@ -168,7 +168,7 @@ function ActivityChart({ days }: { days: Array<{ day: string; value: number }> }
   const line = smoothLinePath(points)
   const area = `${line} L ${last.x} ${pad.t + innerH} L ${first.x} ${pad.t + innerH} Z`
   const active = hover === null ? undefined : points[hover]
-  const ticks = [0, Math.round(max / 3), Math.round((max * 2) / 3), max]
+  const ticks = [0, max / 4, max / 2, (max * 3) / 4, max]
   const tooltipW = 104
   const tooltipH = 28
   const tooltipX = active ? Math.max(6, Math.min(active.x - tooltipW / 2, width - tooltipW - 6)) : 0

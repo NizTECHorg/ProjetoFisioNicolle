@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -8,6 +8,7 @@ import { PatientProgramCell } from '@/components/patients/PatientProgramCell'
 import { PatientAvatar } from '@/components/ui/PatientAvatar'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
+import { TelefoneInput } from '@/components/ui/PaisInputs'
 import { Input } from '@/components/ui/Input'
 import { filterPatientsByName } from '@/lib/dashboardShortcut'
 import { useAuth } from '@/hooks/useAuth'
@@ -320,12 +321,19 @@ export function PatientsPage() {
             error={form.formState.errors.fullName?.message}
             {...form.register('fullName')}
           />
-          <Input
-            label="Telefone"
-            type="tel"
-            hint="Opcional"
-            error={form.formState.errors.phone?.message}
-            {...form.register('phone')}
+          <Controller
+            control={form.control}
+            name="phone"
+            render={({ field, fieldState }) => (
+              <TelefoneInput
+                label="Telefone"
+                hint="Opcional"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+              />
+            )}
           />
           <Input
             label="Data de nascimento"

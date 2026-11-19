@@ -64,18 +64,6 @@ async function requireUser(
   return { user: data.user, authHeader }
 }
 
-async function revokeGoogleToken(token: string): Promise<void> {
-  try {
-    await fetch('https://oauth2.googleapis.com/revoke', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ token }),
-    })
-  } catch {
-    /* best effort */
-  }
-}
-
 function isRateLimited(error: { status?: number; code?: string } | null): boolean {
   return error?.status === 429 || error?.code === 'over_request_rate_limit'
 }
@@ -131,19 +119,6 @@ Deno.serve(async (req: Request) => {
 
   const admin = createServiceClient()
 
-  // Ler antes da RPC: ela apaga a linha.
-  let refreshToken: string | null = null
-  try {
-    const { data: secretRow } = await admin
-      .from('google_calendar_secrets')
-      .select('refresh_token')
-      .eq('user_id', user.id)
-      .maybeSingle()
-    refreshToken = secretRow?.refresh_token ?? null
-  } catch {
-    /* ignorado */
-  }
-
   const { data: result, error: rpcError } = await admin.rpc('delete_account_data', {
     p_user_id: user.id,
   })
@@ -155,10 +130,6 @@ Deno.serve(async (req: Request) => {
   const patientIds: string[] = Array.isArray(rawIds)
     ? rawIds.filter((id): id is string => typeof id === 'string')
     : []
-
-  if (refreshToken) {
-    await revokeGoogleToken(refreshToken)
-  }
 
   try {
     for (const id of patientIds) {

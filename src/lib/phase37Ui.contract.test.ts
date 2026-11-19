@@ -73,7 +73,7 @@ test('REQ-48: página Termos contém os rótulos da especificação', () => {
     'Assinado por responsável legal',
     'Salvar CREFITO no meu perfil',
     'Será salvo no cadastro do paciente e usado em todos os termos.',
-    'CPF salvo no cadastro do paciente.',
+    'salvo no cadastro do paciente.',
   ])
     ok(page.includes(t), t)
   ok(!page.includes('guardianCpf') || !/patients?\.(update|mutate)[^)]*guardian/.test(page))

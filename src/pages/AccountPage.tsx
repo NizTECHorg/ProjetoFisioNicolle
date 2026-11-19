@@ -95,7 +95,7 @@ export function AccountPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletePatientCount, setDeletePatientCount] = useState<number | null>(null)
-  const deletionKind = accountDeletionKind(profile?.accountType, membership)
+  const deletionKind = accountDeletionKind(profile?.realAccountType, membership)
 
   const {
     register,
@@ -344,7 +344,11 @@ export function AccountPage() {
             </div>
             <div className="space-y-2">
               <p className="text-sm leading-normal">Tipo de conta</p>
-              <p className="text-sm leading-normal">{accountTypeLabel(profile?.accountType)}</p>
+              <p className="text-sm leading-normal">
+                {profile?.realAccountType === 'fisioterapeuta'
+                  ? `Fisioterapeuta · usando a ${profile.activeSpace === 'autonomo' ? 'conta autônoma' : 'conta da empresa'}`
+                  : accountTypeLabel(profile?.accountType)}
+              </p>
             </div>
           </div>
 

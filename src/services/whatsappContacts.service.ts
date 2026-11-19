@@ -19,7 +19,7 @@ export async function listWhatsappContacts(): Promise<ContatoWhatsapp[]> {
 export async function saveWhatsappContact(ownerId: string, nome: string, digits: string): Promise<void> {
   const { error } = await supabase
     .from('whatsapp_contacts')
-    .upsert({ owner_id: ownerId, name: nome, digits }, { onConflict: 'owner_id,digits' })
+    .upsert({ owner_id: ownerId, name: nome, digits }, { onConflict: 'owner_id,space,digits' })
   if (error) throw new Error('Não foi possível salvar o contato.')
 }
 

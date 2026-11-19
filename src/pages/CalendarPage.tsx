@@ -12,13 +12,6 @@ import { Select } from '@/components/ui/Select'
 import { useAuth } from '@/hooks/useAuth'
 import { useCalendarSessions, useCreateSession, useDeleteSession, useBoard, useUpdateSessionStatus } from '@/hooks/useClinic'
 import type { CalendarSession } from '@/services/calendar.service'
-import {
-  useDisconnectGoogleCalendar,
-  useEnsureGoogleCalendarVaulted,
-  useExportGoogleCalendarMonth,
-  useGoogleCalendarConnection,
-  useLinkGoogleCalendar,
-} from '@/hooks/useGoogleCalendar'
 import { usePatients } from '@/hooks/usePatients'
 import { useTeam } from '@/hooks/useTeam'
 import { canManageTeam, canSeeFinance } from '@/lib/accountAccess'
@@ -35,13 +28,9 @@ import {
   clampWeeks,
   seriesCtaLabel,
 } from '@/lib/sessionSeries'
-import { GOOGLE_CALENDAR_COPY } from '@/schemas/googleCalendar.schema'
 import type { PatientListItem } from '@/types/patient'
 
 const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
-
-/** Integração permanece no código; a faixa e os CTAs ficam ocultos para o usuário. */
-const GOOGLE_CALENDAR_UI_VISIBLE = false
 
 function startOfDay(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate())
@@ -219,8 +208,6 @@ export function CalendarPage() {
   const [type, setType] = useState('Sessão')
   const [place, setPlace] = useState('Sala 1')
   const [therapistId, setTherapistId] = useState('')
-  const [disconnectOpen, setDisconnectOpen] = useState(false)
-  const [needsReconnect, setNeedsReconnect] = useState(false)
   const [pendingDeleteSession, setPendingDeleteSession] = useState<CalendarSession | null>(null)
 
   const weekStart = startOfWeek(selected)
@@ -281,13 +268,6 @@ export function CalendarPage() {
     [therapists],
   )
   const updateStatus = useUpdateSessionStatus()
-
-  const connectionQuery = useGoogleCalendarConnection()
-  const linkGoogle = useLinkGoogleCalendar()
-  const exportMonth = useExportGoogleCalendarMonth()
-  const disconnectGoogle = useDisconnectGoogleCalendar()
-
-  useEnsureGoogleCalendarVaulted(() => setNeedsReconnect(false))
 
   const dueCards = useMemo(() => {
     const titles = new Map((board?.columns ?? []).map((column) => [column.id, column.title]))
@@ -518,42 +498,6 @@ export function CalendarPage() {
     )
   }
 
-  function isNeedsReconnectError(error: unknown): boolean {
-    if (!(error instanceof Error)) return false
-    const withCode = error as Error & { code?: string }
-    return (
-      withCode.code === 'needs_reconnect' ||
-      withCode.code === 'insufficient_scope' ||
-      error.message === GOOGLE_CALENDAR_COPY.tokenExpired ||
-      error.message === GOOGLE_CALENDAR_COPY.insufficientScope
-    )
-  }
-
-  function handleExportMonth() {
-    exportMonth.mutate(
-      { fromIso, toIso },
-      {
-        onError: (error) => {
-          if (isNeedsReconnectError(error)) setNeedsReconnect(true)
-        },
-      },
-    )
-  }
-
-  function handleDisconnectConfirm() {
-    disconnectGoogle.mutate(undefined, {
-      onSuccess: () => {
-        setNeedsReconnect(false)
-        setDisconnectOpen(false)
-      },
-    })
-  }
-
-  const connection = connectionQuery.data ?? null
-  const connectionLoading = connectionQuery.isLoading
-  const connectionFailed = connectionQuery.isError
-  const isConnected = Boolean(connection) && !needsReconnect
-
   // Painel do dia selecionado: lateral no Mês e na Semana, ocupa tudo na visão Dia.
   const painelDia = (
   <article className="dash-in dash-card rounded-2xl border border-line bg-surface p-5" style={{ animationDelay: '180ms' }}>
@@ -705,117 +649,6 @@ export function CalendarPage() {
           </Button>
         }
       />
-
-      {GOOGLE_CALENDAR_UI_VISIBLE ? (
-      <article
-        className="dash-in mb-4 rounded-2xl border border-line bg-surface p-4 sm:p-5"
-        style={{ animationDelay: '40ms' }}
-      >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <h2 className="text-sm font-semibold text-ink">{GOOGLE_CALENDAR_COPY.stripHeading}</h2>
-
-            {connectionLoading && !connection && !connectionFailed ? (
-              <div className="flex justify-start py-1">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-forest border-t-transparent" />
-              </div>
-            ) : null}
-
-            {connectionFailed ? (
-              <div className="rounded-2xl border border-error/20 bg-error/5 p-3 text-sm text-error">
-                {GOOGLE_CALENDAR_COPY.loadConnectionFail}
-              </div>
-            ) : null}
-
-            {needsReconnect && !connectionFailed ? (
-              <div className="rounded-2xl border border-error/20 bg-error/5 p-3 text-sm text-error">
-                {GOOGLE_CALENDAR_COPY.tokenExpired}
-              </div>
-            ) : null}
-
-            {!connectionLoading && !connectionFailed && !connection && !needsReconnect ? (
-              <p className="rounded-2xl border border-accent/30 bg-accent-soft p-3 text-sm text-forest">
-                {GOOGLE_CALENDAR_COPY.noticeDisconnected}
-              </p>
-            ) : null}
-
-            {isConnected && connection ? (
-              <>
-                <p className="text-xs text-muted">
-                  {GOOGLE_CALENDAR_COPY.connectedAs}{' '}
-                  <span className="rounded-full bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-forest">
-                    {connection.googleEmail ?? '—'}
-                  </span>
-                </p>
-                <p className="rounded-2xl border border-accent/30 bg-accent-soft p-3 text-sm text-forest">
-                  {GOOGLE_CALENDAR_COPY.noticeConnected}
-                </p>
-                <p className="text-xs text-muted">
-                  {GOOGLE_CALENDAR_COPY.monthScopePrefix}{' '}
-                  <span className="capitalize text-ink">{monthLabel}</span>
-                </p>
-              </>
-            ) : null}
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {connectionFailed ? (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() => void connectionQuery.refetch()}
-                  isLoading={connectionQuery.isFetching}
-                >
-                  Tentar de novo
-                </Button>
-                <Button
-                  onClick={() => linkGoogle.mutate()}
-                  isLoading={linkGoogle.isPending}
-                >
-                  {GOOGLE_CALENDAR_COPY.reconnectCta}
-                </Button>
-              </>
-            ) : null}
-
-            {!connectionFailed && needsReconnect ? (
-              <Button
-                onClick={() => linkGoogle.mutate()}
-                isLoading={linkGoogle.isPending}
-              >
-                {GOOGLE_CALENDAR_COPY.reconnectCta}
-              </Button>
-            ) : null}
-
-            {!connectionFailed && !connectionLoading && !connection && !needsReconnect ? (
-              <Button
-                onClick={() => linkGoogle.mutate()}
-                isLoading={linkGoogle.isPending}
-              >
-                {GOOGLE_CALENDAR_COPY.connectCta}
-              </Button>
-            ) : null}
-
-            {isConnected ? (
-              <>
-                <Button
-                  onClick={handleExportMonth}
-                  isLoading={exportMonth.isPending}
-                >
-                  {GOOGLE_CALENDAR_COPY.exportCta}
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => setDisconnectOpen(true)}
-                  disabled={disconnectGoogle.isPending}
-                >
-                  {GOOGLE_CALENDAR_COPY.disconnectCta}
-                </Button>
-              </>
-            ) : null}
-          </div>
-        </div>
-      </article>
-      ) : null}
 
       {/* Barra da agenda: navegação do período, Hoje e o menu Dia / Semana / Mês. */}
       <div className="dash-in mb-4 flex flex-wrap items-center gap-2" style={{ animationDelay: '60ms' }}>
@@ -1271,20 +1104,6 @@ export function CalendarPage() {
           </Button>
         </form>
       </Modal>
-
-      {GOOGLE_CALENDAR_UI_VISIBLE ? (
-      <ConfirmDialog
-        open={disconnectOpen}
-        title={GOOGLE_CALENDAR_COPY.disconnectTitle}
-        description={GOOGLE_CALENDAR_COPY.disconnectDescription}
-        confirmLabel={GOOGLE_CALENDAR_COPY.disconnectConfirm}
-        cancelLabel={GOOGLE_CALENDAR_COPY.disconnectCancel}
-        tone="danger"
-        isLoading={disconnectGoogle.isPending}
-        onClose={() => setDisconnectOpen(false)}
-        onConfirm={handleDisconnectConfirm}
-      />
-      ) : null}
 
       <ConfirmDialog
         open={Boolean(pendingDeleteSession)}

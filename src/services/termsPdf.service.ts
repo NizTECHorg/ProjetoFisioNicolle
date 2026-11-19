@@ -12,7 +12,7 @@ import logoUrl from '@/assets/brand/logo.png'
 import { tamanhoLogo, xAlinhado, type PdfLogoAlign } from '@/lib/pdfBrand'
 import { loadPdfBrand } from '@/services/pdfBranding.service'
 import { BLANK, type TermGuardian, type TermKey } from '@/lib/consentTerms'
-import { formatCpf } from '@/lib/cpf'
+import { formatarDocumento, nomeDocumento } from '@/lib/paisFormato'
 import { toWinAnsiSafe, wrapLines } from '@/lib/pdfText'
 import { isSafeSignaturePath, signaturePdfScale } from '@/lib/signaturePath'
 
@@ -181,7 +181,7 @@ function drawHeader(ctx: Ctx, logo: PDFImage | null, input: TermPdfInput): void 
 function drawDataCard(ctx: Ctx, input: TermPdfInput, signed: boolean): void {
   const rows: Array<[string, string]> = [
     ['Paciente', orBlank(input.patientName)],
-    ['CPF', input.patientCpf.trim() ? formatCpf(input.patientCpf) : BLANK],
+    [nomeDocumento(input.patientCpf), input.patientCpf.trim() ? formatarDocumento(input.patientCpf) : BLANK],
     ['Fisioterapeuta', orBlank(input.therapistName)],
     ['CREFITO', orBlank(input.crefito)],
     ['Data e hora', signed ? formatDateTime(input.generatedAt) : BLANK],
@@ -189,8 +189,8 @@ function drawDataCard(ctx: Ctx, input: TermPdfInput, signed: boolean): void {
   if (input.guardian) {
     rows.push(['Responsável legal', orBlank(input.guardian.name)])
     rows.push([
-      'CPF do responsável',
-      input.guardian.cpf.trim() ? formatCpf(input.guardian.cpf) : BLANK,
+      `${nomeDocumento(input.guardian.cpf)} do responsável`,
+      input.guardian.cpf.trim() ? formatarDocumento(input.guardian.cpf) : BLANK,
     ])
   }
   const rowH = 24
@@ -253,7 +253,7 @@ export async function buildSignedTermPdf(
   const extra: string[] = []
   if (guardian) {
     extra.push(`Responsável legal por ${orBlank(input.patientName)}`)
-    extra.push(`CPF ${guardian.cpf.trim() ? formatCpf(guardian.cpf) : BLANK}`)
+    extra.push(`${nomeDocumento(guardian.cpf)} ${guardian.cpf.trim() ? formatarDocumento(guardian.cpf) : BLANK}`)
   }
   const blockH = 17 + 8 + SIGNATURE_BOX_H + 8 + 20 + extra.length * 20 + 12 + 20 + 20
   ensureSpace(ctx, blockH)

@@ -81,7 +81,7 @@ export function DeleteAccountDialog({
             <li key={item}>{item}</li>
           ))}
         </ul>
-        <p className="text-sm text-muted">{copy.note}</p>
+        {copy.note ? <p className="text-sm text-muted">{copy.note}</p> : null}
         <Input
           label="Digite EXCLUIR para confirmar"
           id="delete-account-confirm-word"

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import type { ClinicProfile, Membership } from '@/types/account'
+import type { AccountSpace, ClinicProfile, Membership } from '@/types/account'
 
 export interface AuthContextValue {
   session: Session | null
@@ -11,6 +11,8 @@ export interface AuthContextValue {
   isAuthenticated: boolean
   signOut: () => Promise<void>
   reloadProfile: () => Promise<void>
+  /** Fisio de empresa: troca entre o lado da empresa e o lado autônomo (recarrega o app). */
+  switchSpace: (space: AccountSpace) => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

@@ -19,7 +19,7 @@ export async function listEmailContacts(): Promise<ContatoEmail[]> {
 export async function saveEmailContact(ownerId: string, nome: string, email: string): Promise<void> {
   const { error } = await supabase
     .from('email_contacts')
-    .upsert({ owner_id: ownerId, name: nome, email }, { onConflict: 'owner_id,email' })
+    .upsert({ owner_id: ownerId, name: nome, email }, { onConflict: 'owner_id,space,email' })
   if (error) throw new Error('Não foi possível salvar o contato.')
 }
 

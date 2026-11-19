@@ -45,7 +45,7 @@ test('accountDeletionCopy autonomo', () => {
   ok(c.description.includes('definitiva'))
   ok(c.description.includes('não pode ser desfeita'))
   const all = c.items.join(' ')
-  for (const w of ['login', 'pacientes', 'financeiro', 'quadro', 'Google Agenda', 'arquivos']) {
+  for (const w of ['login', 'pacientes', 'financeiro', 'quadro', 'arquivos']) {
     ok(all.includes(w), w)
   }
 })
@@ -62,7 +62,7 @@ test('accountDeletionCopy empresa: contagem, plural e equipe', () => {
   )
   ok(
     accountDeletionCopy('empresa', 3).items.some(
-      (i) => i.includes('mantêm o login') && i.includes('perdem o vínculo') && i.includes('autônomos'),
+      (i) => i.includes('mantêm o login') && i.includes('perdem o vínculo') && i.includes('conta autônoma'),
     ),
   )
 })
@@ -72,12 +72,13 @@ test('accountDeletionCopy fisio_empresa', () => {
   const all = c.items.join(' ')
   ok(all.includes('ficam com a empresa'))
   ok(all.includes('todo o histórico'))
-  ok(!all.toLowerCase().includes('financeiro'))
+  // Lado autônomo do fisio é só dele: some junto com a conta.
+  ok(all.includes('conta autônoma é apagada'))
 })
 
-test('note fixa para os três tipos', () => {
+test('sem nota extra para os três tipos', () => {
   for (const k of ['autonomo', 'empresa', 'fisio_empresa'] as const) {
-    equal(accountDeletionCopy(k, null).note, 'Eventos já enviados ao Google Agenda continuam lá.')
+    equal(accountDeletionCopy(k, null).note, '')
   }
 })
 

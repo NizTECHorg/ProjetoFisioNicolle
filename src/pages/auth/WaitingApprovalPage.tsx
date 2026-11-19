@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Clock } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/Button'
 
 export function WaitingApprovalPage() {
-  const { session, profile, membership, isAuthenticated, isLoading, signOut } = useAuth()
+  const { session, profile, membership, isAuthenticated, isLoading, signOut, switchSpace } = useAuth()
+  const [abrindo, setAbrindo] = useState(false)
+  const [erro, setErro] = useState('')
 
   if (isLoading) {
     return (
@@ -37,7 +40,33 @@ export function WaitingApprovalPage() {
             ? 'Não foi possível confirmar seu pedido. Saia e entre de novo.'
             : 'Seu cadastro foi concluído. A empresa ainda precisa aceitar seu pedido. Você não pode usar a clínica até lá.'}
         </p>
-        <div className="mt-6">
+        {profile?.realAccountType === 'fisioterapeuta' && profile.isActive ? (
+          <div className="mt-6 space-y-2">
+            <Button
+              fullWidth
+              isLoading={abrindo}
+              onClick={() => {
+                setAbrindo(true)
+                setErro('')
+                switchSpace('autonomo').catch((error: unknown) => {
+                  setAbrindo(false)
+                  setErro(error instanceof Error ? error.message : 'Não foi possível abrir a conta autônoma.')
+                })
+              }}
+            >
+              Usar minha conta autônoma
+            </Button>
+            <p className="text-xs leading-5 text-muted">
+              Enquanto isso, atenda seus pacientes particulares. A empresa não vê nada dessa conta.
+            </p>
+            {erro ? (
+              <p role="alert" className="text-xs text-error">
+                {erro}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+        <div className="mt-3">
           <Button variant="secondary" fullWidth onClick={() => void signOut()}>
             Sair da conta
           </Button>

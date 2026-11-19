@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
@@ -20,7 +20,8 @@ import {
   type PersonalSectionFormData,
   type TreatmentSectionFormData,
 } from '@/schemas/patient.schema'
-import { formatCpf } from '@/lib/cpf'
+import { documentoDoCampo, formatarDocumento, lerDocumento, lerTelefone, nomeDocumento, type PaisCodigo } from '@/lib/paisFormato'
+import { DocumentoInput, TelefoneInput } from '@/components/ui/PaisInputs'
 import type { Patient, UpdatePatientInput } from '@/types/patient'
 
 type EditSection = 'personal' | 'emergency' | 'admin' | 'treatment' | null
@@ -102,6 +103,18 @@ export function PatientCadastroPanel({
 }: PatientCadastroPanelProps) {
   const update = useUpdatePatient()
   const [section, setSection] = useState<EditSection>(null)
+  // O país do documento segue o do telefone até a pessoa trocar o país do documento na mão.
+  const [paisDoc, setPaisDoc] = useState<PaisCodigo | undefined>(undefined)
+  const [docSolto, setDocSolto] = useState(false)
+
+  function seguirPaisDoTelefone(codigo: PaisCodigo) {
+    if (docSolto) return
+    setPaisDoc(codigo)
+    const atual = personalForm.getValues('cpf') ?? ''
+    if (atual.trim()) {
+      personalForm.setValue('cpf', documentoDoCampo(codigo, lerDocumento(atual).bruto), { shouldDirty: true })
+    }
+  }
 
   const personalForm = useForm<PersonalSectionFormData>({
     resolver: zodResolver(personalSectionSchema),
@@ -119,11 +132,14 @@ export function PatientCadastroPanel({
   useEffect(() => {
     if (!section) return
     if (section === 'personal') {
+      const phone = dash(patient.phone)
+      setPaisDoc(undefined)
+      setDocSolto(Boolean(patient.cpf && phone && lerDocumento(patient.cpf).pais !== lerTelefone(phone).pais))
       personalForm.reset({
         birthDate: patient.birthDateRaw ?? '',
         phone: dash(patient.phone),
         profession: dash(patient.profession),
-        cpf: formatCpf(patient.cpf),
+        cpf: patient.cpf ?? '',
         gender: patient.gender ?? '',
         email: dash(patient.email),
         naturalidade: dash(patient.naturalidade),
@@ -177,7 +193,7 @@ export function PatientCadastroPanel({
           <Field label="Profissão" value={patient.profession} />
           <Field label="Peso (kg)" value={patient.peso} />
           <Field label="Altura" value={patient.altura} />
-          <Field label="CPF" value={patient.cpf ? formatCpf(patient.cpf) : ''} />
+          <Field label={patient.cpf ? nomeDocumento(patient.cpf) : 'CPF'} value={patient.cpf ? formatarDocumento(patient.cpf) : ''} />
           <Field label="Endereço residencial" value={patient.enderecoResidencial} />
           <Field label="Endereço profissional" value={patient.enderecoProfissional} />
         </EditableCard>
@@ -217,6 +233,7 @@ export function PatientCadastroPanel({
         open={section === 'personal'}
         title="Dados pessoais"
         description="Identificação, dados pessoais e endereço do paciente."
+        widthClassName="max-w-lg md:max-w-3xl lg:max-w-4xl"
         onClose={() => setSection(null)}
       >
         <form
@@ -245,12 +262,20 @@ export function PatientCadastroPanel({
               error={personalForm.formState.errors.birthDate?.message}
               {...personalForm.register('birthDate')}
             />
-            <Input
-              label="Telefone / Contato"
-              type="tel"
-              error={personalForm.formState.errors.phone?.message}
-              {...personalForm.register('phone')}
-            />
+            <Controller
+            control={personalForm.control}
+            name="phone"
+            render={({ field, fieldState }) => (
+              <TelefoneInput
+                label="Telefone / Contato"
+                onPaisChange={seguirPaisDoTelefone}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
             <Select
               label="Sexo / Gênero"
               options={patientGenderOptions}
@@ -282,16 +307,20 @@ export function PatientCadastroPanel({
               error={personalForm.formState.errors.altura?.message}
               {...personalForm.register('altura')}
             />
-            <Input
-              label="CPF (opcional)"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="000.000.000-00"
-              maxLength={14}
-              error={personalForm.formState.errors.cpf?.message}
-              {...personalForm.register('cpf', {
-                onChange: (e) => personalForm.setValue('cpf', formatCpf(e.target.value)),
-              })}
+            <Controller
+              control={personalForm.control}
+              name="cpf"
+              render={({ field, fieldState }) => (
+                <DocumentoInput
+                  label="CPF / Documento (opcional)"
+                  paisSugerido={paisDoc}
+                  onPaisChange={() => setDocSolto(true)}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={fieldState.error?.message}
+                />
+              )}
             />
             <Input
               label="E-mail"
@@ -337,11 +366,18 @@ export function PatientCadastroPanel({
             error={emergencyForm.formState.errors.emergencyName?.message}
             {...emergencyForm.register('emergencyName')}
           />
-          <Input
-            label="Telefone"
-            type="tel"
-            error={emergencyForm.formState.errors.emergencyPhone?.message}
-            {...emergencyForm.register('emergencyPhone')}
+          <Controller
+            control={emergencyForm.control}
+            name="emergencyPhone"
+            render={({ field, fieldState }) => (
+              <TelefoneInput
+                label="Telefone"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+              />
+            )}
           />
           <Input
             label="Parentesco"

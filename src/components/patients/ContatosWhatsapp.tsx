@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { TelefoneInput } from '@/components/ui/PaisInputs'
 import { Plus, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { useDeleteWhatsappContact, useSaveWhatsappContact, useWhatsappContacts } from '@/hooks/useWhatsappContacts'
@@ -117,16 +118,7 @@ export function ContatosWhatsapp({ open, formatar, botao }: Props) {
               onChange={(event) => setNome(event.target.value)}
               className={campoClass}
             />
-            <input
-              type="tel"
-              inputMode="tel"
-              autoComplete="off"
-              placeholder="Ex.: (11) 91234-5678"
-              aria-label="Número do contato"
-              value={numero}
-              onChange={(event) => setNumero(event.target.value)}
-              className={campoClass}
-            />
+            <TelefoneInput compact ariaLabel="Número do contato" value={numero} onChange={setNumero} />
           </div>
           {erro ? <p className="text-xs text-error">{erro}</p> : null}
           <div className="flex flex-wrap justify-end gap-2">

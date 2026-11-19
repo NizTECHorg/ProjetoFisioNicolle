@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
+import { TelefoneInput } from '@/components/ui/PaisInputs'
 import { Select } from '@/components/ui/Select'
 import { useUpdatePatient } from '@/hooks/usePatients'
 import {
@@ -67,11 +68,18 @@ export function PatientIdentityEditModal({ patient, open, onClose }: PatientIden
           {...form.register('fullName')}
         />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input
-            label="Telefone"
-            type="tel"
-            error={form.formState.errors.phone?.message}
-            {...form.register('phone')}
+          <Controller
+            control={form.control}
+            name="phone"
+            render={({ field, fieldState }) => (
+              <TelefoneInput
+                label="Telefone"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+              />
+            )}
           />
           <Input
             label="E-mail"

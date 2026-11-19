@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Plus, Users } from 'lucide-react'
 import userAddIcon from '@/assets/brand/icon.svg'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
+import { TelefoneInput } from '@/components/ui/PaisInputs'
 import { PatientAvatar } from '@/components/ui/PatientAvatar'
 import { PatientSessionEditorForm } from '@/components/patients/PatientSessionEditorForm'
 import { useAuth } from '@/hooks/useAuth'
@@ -179,13 +180,20 @@ export function DashboardClinicalShortcut() {
               error={createForm.formState.errors.fullName?.message}
               {...createForm.register('fullName')}
             />
-            <Input
-              label="Telefone"
-              type="tel"
-              hint="Opcional"
-              error={createForm.formState.errors.phone?.message}
-              {...createForm.register('phone')}
-            />
+            <Controller
+            control={createForm.control}
+            name="phone"
+            render={({ field, fieldState }) => (
+              <TelefoneInput
+                label="Telefone"
+                hint="Opcional"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
             <Input
               label="Data de nascimento"
               type="date"

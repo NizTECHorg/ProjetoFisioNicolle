@@ -3,7 +3,9 @@ import { Check, MessageCircle, Plus, X } from 'lucide-react'
 import { ContatosWhatsapp } from '@/components/patients/ContatosWhatsapp'
 import { Button } from '@/components/ui/Button'
 import { Modal } from '@/components/ui/Modal'
+import { TelefoneInput } from '@/components/ui/PaisInputs'
 import { resolveWhatsAppDigits } from '@/lib/patientContact'
+import { formatarDigitosInternacionais } from '@/lib/paisFormato'
 
 const EXTRA_MAX = 3
 
@@ -17,11 +19,7 @@ type Props = {
 }
 
 function formatar(digits: string) {
-  const local = digits.startsWith('55') ? digits.slice(2) : digits
-  const ddd = local.slice(0, 2)
-  const resto = local.slice(2)
-  const meio = resto.length === 9 ? `${resto.slice(0, 5)}-${resto.slice(5)}` : `${resto.slice(0, 4)}-${resto.slice(4)}`
-  return `(${ddd}) ${meio}`
+  return formatarDigitosInternacionais(digits)
 }
 
 /**
@@ -96,21 +94,13 @@ export function SendWhatsAppDialog({ open, patientPhone, onOpenChat, onClose }: 
             return (
               <div key={index} className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <input
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="off"
+                  <TelefoneInput
+                    compact
                     autoFocus={index === extras.length - 1}
-                    placeholder="Ex.: (11) 91234-5678"
                     value={valor}
-                    aria-label={`Número extra ${index + 1}`}
-                    onChange={(event) =>
-                      setExtras((atual) => atual.map((item, i) => (i === index ? event.target.value : item)))
-                    }
-                    className={[
-                      'min-h-11 w-full min-w-0 rounded-xl border bg-canvas px-3 text-sm text-ink',
-                      invalido ? 'border-error' : 'border-line',
-                    ].join(' ')}
+                    ariaLabel={`Número extra ${index + 1}`}
+                    invalid={invalido}
+                    onChange={(novo) => setExtras((atual) => atual.map((item, i) => (i === index ? novo : item)))}
                   />
                   {botao(numero.ok ? numero.digits : null, `o número ${index + 1}`)}
                   <button
@@ -122,7 +112,7 @@ export function SendWhatsAppDialog({ open, patientPhone, onOpenChat, onClose }: 
                     <X size={16} aria-hidden />
                   </button>
                 </div>
-                {invalido ? <p className="text-xs text-error">Use DDD + número, ex.: 11 91234-5678.</p> : null}
+                {invalido ? <p className="text-xs text-error">Número incompleto. Confira o país e os dígitos.</p> : null}
               </div>
             )
           })}

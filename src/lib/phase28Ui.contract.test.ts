@@ -13,7 +13,6 @@ test('dialog: copy travada', () => {
     'Excluir paciente',
     'Voltar sem excluir',
     'Digite o nome do paciente para confirmar',
-    'Eventos já enviados ao Google Agenda continuam lá.',
     'sessões, avaliações, evoluções, metas, imagens, PDFs, relatórios da IA e cobranças',
   ]) {
     ok(dialog.includes(text), `falta: ${text}`)

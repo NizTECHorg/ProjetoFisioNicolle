@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase/client'
-import { normalizeCpf } from '@/lib/cpf'
+import { documentoCompleto, documentoParaSalvar } from '@/lib/paisFormato'
 import { mapDbError, sanitizeText } from '@/lib/security'
 import { narrowAiSummaryFields, narrowSummaryEdits } from '@/lib/patientSummary'
 import { narrowGender } from '@/lib/patientGender'
@@ -349,7 +349,7 @@ function mapPatient(
     phone: row.phone ?? '—',
     email: row.email ?? '—',
     profession: row.profession ?? '—',
-    cpf: normalizeCpf(row.cpf ?? ''),
+    cpf: documentoParaSalvar(row.cpf),
     gender: narrowGender(row.gender),
     naturalidade: row.naturalidade ?? '—',
     estadoCivil: row.estado_civil ?? '—',
@@ -637,9 +637,9 @@ export async function updatePatient(id: string, input: UpdatePatientInput): Prom
     payload.endereco_profissional = emptyToNull(input.enderecoProfissional)
   }
   if (input.cpf !== undefined) {
-    const cpfDigits = normalizeCpf(input.cpf)
-    if (cpfDigits !== '' && cpfDigits.length !== 11) throw new Error('CPF inválido. Confira os números.')
-    payload.cpf = cpfDigits || null
+    const cpfSalvo = documentoParaSalvar(input.cpf)
+    if (cpfSalvo !== '' && !documentoCompleto(cpfSalvo)) throw new Error('Documento inválido. Confira os números.')
+    payload.cpf = cpfSalvo || null
   }
   if (input.emergencyName !== undefined) payload.emergency_name = emptyToNull(input.emergencyName)
   if (input.emergencyPhone !== undefined) payload.emergency_phone = emptyToNull(input.emergencyPhone)

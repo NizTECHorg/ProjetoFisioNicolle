@@ -45,12 +45,10 @@ test('REQ-42: confirmação EXCLUIR e senha reverificadas no servidor', () => {
   match(source, /signInWithPassword\(\{\s*email: user\.email/)
 })
 
-test('REQ-42: ordem senha, secret Google, rpc, revogar, storage, deleteUser, finish', () => {
+test('REQ-42: ordem senha, rpc, storage, deleteUser, finish', () => {
   const idx = [
     handler.indexOf('signInWithPassword'),
-    handler.indexOf('google_calendar_secrets'),
     handler.indexOf("rpc('delete_account_data'"),
-    handler.indexOf('revokeGoogleToken('),
     handler.indexOf('purgeFolder('),
     handler.indexOf('auth.admin.deleteUser('),
     handler.indexOf("rpc('finish_account_deletion'"),

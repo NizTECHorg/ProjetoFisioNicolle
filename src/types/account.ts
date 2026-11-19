@@ -8,6 +8,12 @@
 /** Tipo escolhido no cadastro — não reutilizar `profiles.role` da confeitaria. */
 export type AccountType = 'autonomo' | 'empresa' | 'fisioterapeuta'
 
+/**
+ * Lado da conta. O fisioterapeuta de empresa tem dois: 'principal' (o da empresa, compartilhado)
+ * e 'autonomo' (100% dele, funciona como uma conta Autônomo). As outras contas ficam sempre em 'principal'.
+ */
+export type AccountSpace = 'principal' | 'autonomo'
+
 /** Pedido de entrada na equipe (D-02 / D-03 / D-04). */
 export type MembershipStatus = 'pending' | 'active' | 'rejected'
 
@@ -64,7 +70,15 @@ export interface ClinicProfile {
   role: string
   avatarUrl: string | null
   isActive: boolean
+  /**
+   * Tipo "na prática" — use este para gating. O fisio no lado autônomo vale como 'autonomo'
+   * (Financeiro, marca própria, sem bloqueio de pedido pendente).
+   */
   accountType: AccountType
+  /** Tipo escolhido no cadastro, sem levar em conta o lado ativo. */
+  realAccountType: AccountType
+  /** Lado ativo (só muda para o fisioterapeuta de empresa). */
+  activeSpace: AccountSpace
   /** CREFITO do fisio ('' quando ausente). */
   crefito: string
   createdAt: string

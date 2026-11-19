@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { TERM_KEYS, type TermKey } from '../lib/consentTerms.ts'
-import { isValidCpf, normalizeCpf } from '../lib/cpf.ts'
+import { documentoParaSalvar, documentoValido, lerDocumento } from '../lib/paisFormato.ts'
 
 export const createPatientTermSchema = z
   .object({
@@ -20,11 +20,14 @@ export const createPatientTermSchema = z
     signedAt: z.date(),
   })
   .superRefine((value, ctx) => {
-    if (value.guardianName && !isValidCpf(value.guardianCpf)) {
+    if (value.guardianName && !documentoValido(value.guardianCpf)) {
       ctx.addIssue({
         code: 'custom',
         path: ['guardianCpf'],
-        message: 'CPF inválido. Confira os números.',
+        message:
+          lerDocumento(value.guardianCpf).pais === 'BR'
+            ? 'CPF inválido. Confira os números.'
+            : 'Documento incompleto. Confira os números.',
       })
     }
   })
@@ -33,7 +36,7 @@ export const createPatientTermSchema = z
     return {
       ...value,
       guardianName: hasGuardian ? value.guardianName : null,
-      guardianCpf: hasGuardian ? normalizeCpf(value.guardianCpf) : null,
+      guardianCpf: hasGuardian ? documentoParaSalvar(value.guardianCpf) : null,
     }
   })
 

@@ -1,4 +1,4 @@
-import { formatCpf, isValidCpf, normalizeCpf } from './cpf.ts'
+import { documentoCompleto, documentoValido, formatarDocumento, lerDocumento, nomeDocumento } from './paisFormato.ts'
 
 export type TermKey = 'consentimento' | 'liberacao' | 'uso_imagem' | 'uso_imagem_redes' | 'tcle_conduta'
 
@@ -20,7 +20,7 @@ export type ConsentTerm = {
 
 export const BLANK = '_______________'
 
-const HEAD = 'Eu, {{declarante}}, CPF {{cpfDeclarante}}{{vinculo}}, '
+const HEAD = 'Eu, {{declarante}}, {{docDeclarante}} {{cpfDeclarante}}{{vinculo}}, '
 
 /**
  * Linha do campo clínico do TCLE. Mais curta que BLANK de propósito: o fisio preenche em "Editar"
@@ -112,10 +112,10 @@ export function declarantOf(v: TermValues): { name: string; cpf: string } {
 
 export function fillTerm(template: string, v: TermValues): string {
   const d = declarantOf(v)
-  const cpfDigits = normalizeCpf(d.cpf)
   const map: Record<string, string> = {
     '{{declarante}}': d.name || BLANK,
-    '{{cpfDeclarante}}': cpfDigits.length === 11 ? formatCpf(cpfDigits) : BLANK,
+    '{{docDeclarante}}': nomeDocumento(d.cpf),
+    '{{cpfDeclarante}}': documentoCompleto(d.cpf) ? formatarDocumento(d.cpf) : BLANK,
     '{{vinculo}}': v.guardian ? `, responsável legal por ${v.patientName.trim() || BLANK}` : '',
     '{{fisio}}': v.therapistName.trim() || BLANK,
     '{{crefito}}': v.crefito.trim() || BLANK,
@@ -138,7 +138,7 @@ export function termMissingForSave(r: SaveReadiness): string[] {
   if (!r.hasPatient) missing.push('paciente')
   if (!r.signatureOk) missing.push('assinatura')
   if (!d.name) missing.push('nome de quem assina')
-  if (!isValidCpf(d.cpf)) missing.push('CPF válido')
+  if (!documentoValido(d.cpf)) missing.push(lerDocumento(d.cpf).pais === 'BR' ? 'CPF válido' : 'documento válido')
   if (!r.values.therapistName.trim()) missing.push('nome do fisioterapeuta')
   if (!r.values.crefito.trim()) missing.push('CREFITO')
   if (missing.length === 0 && r.text.includes(BLANK)) missing.push('campos em branco no texto')

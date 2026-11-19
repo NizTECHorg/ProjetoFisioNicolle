@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { parseBrlInput } from '@/schemas/finance.schema'
 import { FOCUS_REGION_KEYS } from '@/lib/focusRegions'
-import { isValidCpf } from '@/lib/cpf'
+import { documentoValido, lerDocumento } from '@/lib/paisFormato'
 import { PATIENT_GENDER_VALUES } from '@/lib/patientGender'
 import type { AlertTone, PatientStatus } from '@/types/patient'
 
@@ -9,7 +9,14 @@ const optionalCpf = z
   .string()
   .trim()
   .optional()
-  .refine((v) => !v || isValidCpf(v), 'CPF inválido. Confira os números.')
+  .superRefine((v, ctx) => {
+    if (!v || documentoValido(v)) return
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message:
+        lerDocumento(v).pais === 'BR' ? 'CPF inválido. Confira os números.' : 'Documento incompleto. Confira os números.',
+    })
+  })
 
 const optionalText = (max: number, minWhenFilled = 0) =>
   z

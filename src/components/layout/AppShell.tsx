@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { CircleUser, LogOut, Menu, X } from 'lucide-react'
 import { clinicNavigationItems, mobileNavItems } from '@/config/navigation'
 import { BrandWordmark } from '@/components/brand/BrandWordmark'
+import { SpaceSwitch } from '@/components/layout/SpaceSwitch'
 import { useAuth } from '@/hooks/useAuth'
 import { accountTypeLabel } from '@/lib/accountAccess'
 import { signAccountAvatarUrl } from '@/services/accountPhoto.service'
@@ -17,7 +18,11 @@ export function AppShell() {
     .map((part: string) => part[0])
     .join('')
     .toUpperCase()
-  const roleLabel = profile ? accountTypeLabel(profile.accountType) : (user?.email ?? '')
+  const roleLabel = !profile
+    ? (user?.email ?? '')
+    : profile.realAccountType === 'fisioterapeuta'
+      ? `Fisioterapeuta · ${profile.activeSpace === 'autonomo' ? 'conta autônoma' : 'empresa'}`
+      : accountTypeLabel(profile.accountType)
   const drawerItems = clinicNavigationItems(profile?.accountType)
   const avatarPath =
     typeof profile?.avatarUrl === 'string' && profile.avatarUrl.length > 0 ? profile.avatarUrl : null
@@ -80,6 +85,11 @@ export function AppShell() {
         </div>
 
         <nav className="nav-scroll flex-1 overflow-y-auto px-3 py-2" aria-label="Navegação principal">
+          {profile?.realAccountType === 'fisioterapeuta' ? (
+            <div className="mb-3">
+              <SpaceSwitch />
+            </div>
+          ) : null}
           <div className="space-y-1">
             {drawerItems.map(({ label, path, icon: Icon }) => (
               <NavLink

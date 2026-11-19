@@ -31,6 +31,10 @@ export function resolveWhatsAppDigits(value: string | null | undefined): Resolve
   const text = usableText(value)
   if (text == null) return { ok: false, reason: 'missing' }
   const digits = text.replace(/\D/g, '')
+  // Número de outro país, salvo com "+código" (ex.: "+351 912 345 678").
+  if (text.startsWith('+') && !digits.startsWith('55')) {
+    return digits.length >= 8 && digits.length <= 15 ? { ok: true, digits } : { ok: false, reason: 'invalid' }
+  }
   if (digits.length === 10 || digits.length === 11) {
     return { ok: true, digits: `55${digits}` }
   }

@@ -28,7 +28,7 @@ export function accountDeletionKind(
   return 'autonomo'
 }
 
-const NOTE = 'Eventos já enviados ao Google Agenda continuam lá.'
+const NOTE = ''
 
 export function accountDeletionCopy(
   kind: AccountDeletionKind,
@@ -49,8 +49,7 @@ export function accountDeletionCopy(
         'Seu login e seu perfil.',
         patients,
         'A empresa, o quadro da empresa e todos os vínculos da equipe.',
-        'Os fisios mantêm o login, mas perdem o vínculo e passam a usar a conta como autônomos.',
-        'A conexão com o Google Agenda.',
+        'Os fisios mantêm o login, perdem o vínculo e seguem com a conta autônoma deles.',
         'Sua foto e os arquivos guardados.',
       ],
       note: NOTE,
@@ -63,9 +62,10 @@ export function accountDeletionCopy(
       description,
       items: [
         'Seu login, seu perfil e sua foto.',
-        'Os pacientes que você cadastrou ficam com a empresa, com todo o histórico.',
+        'Os pacientes que você cadastrou na empresa ficam com a empresa, com todo o histórico.',
+        'A sua conta autônoma é apagada por completo: pacientes, financeiro, quadro e contatos.',
         'Sessões anexadas a você ficam sem fisio. Seu nome continua nos registros clínicos.',
-        'Seu quadro e a conexão com o Google Agenda.',
+        'Seu quadro.',
       ],
       note: NOTE,
     }
@@ -78,7 +78,7 @@ export function accountDeletionCopy(
       'Seu login e seu perfil.',
       'Todos os seus pacientes e tudo deles: sessões, avaliações, evoluções, metas, imagens, PDFs e relatórios da IA.',
       'Preços, cobranças e financeiro.',
-      'Seu quadro e a conexão com o Google Agenda.',
+      'Seu quadro.',
       'Sua foto e os arquivos guardados.',
     ],
     note: NOTE,
