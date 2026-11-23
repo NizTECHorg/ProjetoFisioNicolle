@@ -20,6 +20,17 @@ export type MembershipStatus = 'pending' | 'active' | 'rejected'
 /** Papel na organização: dono da empresa ou fisioterapeuta alocado. */
 export type MembershipRole = 'owner' | 'therapist'
 
+/** Status da assinatura Stripe no perfil. Contas anteriores recebem `legacy`. */
+export type SubscriptionStatus =
+  | 'legacy'
+  | 'active'
+  | 'trialing'
+  | 'included'
+  | 'pending_payment'
+  | 'past_due'
+  | 'canceled'
+  | 'unpaid'
+
 export const accountTypeLabels: Record<AccountType, string> = {
   autonomo: 'Autônomo',
   empresa: 'Empresa',
@@ -81,6 +92,11 @@ export interface ClinicProfile {
   activeSpace: AccountSpace
   /** CREFITO do fisio ('' quando ausente). */
   crefito: string
+  subscriptionStatus: SubscriptionStatus
+  subscriptionPlan: string | null
+  stripeCustomerId: string | null
+  stripeSubscriptionId: string | null
+  subscriptionCurrentPeriodEnd: string | null
   createdAt: string
   updatedAt: string
 }

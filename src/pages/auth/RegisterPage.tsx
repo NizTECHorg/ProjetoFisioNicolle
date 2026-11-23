@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { AuthLayout } from '@/components/auth/AuthLayout'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
+import { getPlanForAccountType } from '@/lib/subscriptionPlans'
 import { registerSchema, type RegisterFormData } from '@/schemas/auth.schema'
 import { signUpWithEmail } from '@/services/auth.service'
 import { lookupOrganizationByCode } from '@/services/team.service'
@@ -13,13 +14,20 @@ import { toast } from '@/stores/toast.store'
 
 const ACCOUNT_TYPE_OPTIONS = [
   { value: '', label: 'Selecione o tipo' },
-  { value: 'autonomo', label: 'Autônomo — atendo sozinho' },
-  { value: 'empresa', label: 'Empresa — clínica que monta equipe' },
+  { value: 'autonomo', label: 'Autônomo — atendo sozinho (R$ 59,90/mês)' },
+  { value: 'empresa', label: 'Empresa — clínica que monta equipe (R$ 169,90/mês)' },
   { value: 'fisioterapeuta', label: 'Fisioterapeuta — trabalho em uma empresa' },
 ]
 
 export function RegisterPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const initialPlanParam = searchParams.get('plano')
+  const initialAccountType =
+    initialPlanParam === 'autonomo' || initialPlanParam === 'empresa'
+      ? initialPlanParam
+      : ('' as RegisterFormData['accountType'])
+
   const [accountCreated, setAccountCreated] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 
@@ -35,7 +43,7 @@ export function RegisterPage() {
     defaultValues: {
       fullName: '',
       email: '',
-      accountType: '' as RegisterFormData['accountType'],
+      accountType: initialAccountType,
       joinCode: '',
       password: '',
       confirmPassword: '',
@@ -43,6 +51,7 @@ export function RegisterPage() {
   })
 
   const accountType = watch('accountType')
+  const selectedPlan = getPlanForAccountType(accountType)
   const accountTypeField = register('accountType')
 
   async function onSubmit(data: RegisterFormData) {
@@ -58,11 +67,17 @@ export function RegisterPage() {
         }
       }
 
-      const { needsEmailConfirmation } = await signUpWithEmail(data)
+      const { needsEmailConfirmation, hasSession } = await signUpWithEmail(data)
       setAccountCreated(true)
 
       if (data.accountType === 'fisioterapeuta') {
         toast('Cadastro concluído. Aguarde a empresa aceitar seu pedido.', 'success')
+        return
+      }
+
+      if (hasSession) {
+        toast('Perfil criado! Finalize o pagamento para liberar seu acesso.', 'success')
+        navigate('/assinatura', { replace: true })
         return
       }
 
@@ -138,6 +153,22 @@ export function RegisterPage() {
             }
           }}
         />
+
+        {selectedPlan && (
+          <div className="rounded-2xl border border-accent/25 bg-accent-soft/40 p-4 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-semibold text-ink">{selectedPlan.name}</span>
+              <span className="font-bold text-forest">
+                {selectedPlan.priceFormatted}
+                {selectedPlan.intervalLabel}
+              </span>
+            </div>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              Após criar sua conta e entrar, você será direcionado ao checkout seguro do Stripe para
+              ativar o plano.
+            </p>
+          </div>
+        )}
 
         {accountType === 'fisioterapeuta' && (
           <Input

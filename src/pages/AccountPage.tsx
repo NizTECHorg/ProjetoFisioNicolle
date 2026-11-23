@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { useForm, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { Camera, Trash2 } from 'lucide-react'
+import { Camera, CreditCard, ExternalLink, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { DeleteAccountDialog } from '@/components/account/DeleteAccountDialog'
@@ -16,6 +16,10 @@ import { accountTypeLabel } from '@/lib/accountAccess'
 import { accountDeletionKind } from '@/lib/accountDeletion'
 import { preparePatientPhoto } from '@/lib/cropPatientPhoto'
 import {
+  getPlanForAccountType,
+  SUBSCRIPTION_STATUS_LABELS,
+} from '@/lib/subscriptionPlans'
+import {
   accountNameSchema,
   changePasswordSchema,
   crefitoFormSchema,
@@ -28,6 +32,7 @@ import {
   signOutAfterAccountDeletion,
 } from '@/services/accountDeletion.service'
 import { changePassword, updateOwnCrefito, updateOwnName } from '@/services/auth.service'
+import { createBillingPortalSession } from '@/services/billing.service'
 import { toast } from '@/stores/toast.store'
 
 const PERMISSION = 'Você não tem permissão para esta ação.'
@@ -95,7 +100,33 @@ export function AccountPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deletePatientCount, setDeletePatientCount] = useState<number | null>(null)
+  const [openingPortal, setOpeningPortal] = useState(false)
   const deletionKind = accountDeletionKind(profile?.realAccountType, membership)
+  const subscriptionPlan = getPlanForAccountType(profile?.realAccountType)
+  const subscriptionStatusLabel = profile?.subscriptionStatus
+    ? SUBSCRIPTION_STATUS_LABELS[profile.subscriptionStatus]
+    : 'Acesso liberado'
+  const renewalDateLabel = profile?.subscriptionCurrentPeriodEnd
+    ? new Intl.DateTimeFormat('pt-BR').format(new Date(profile.subscriptionCurrentPeriodEnd))
+    : null
+
+  async function onOpenBillingPortal() {
+    if (openingPortal) return
+    setOpeningPortal(true)
+    try {
+      const { url } = await createBillingPortalSession()
+      window.location.assign(url)
+    } catch (error) {
+      toast(
+        error instanceof Error
+          ? error.message
+          : 'Não foi possível abrir o portal de assinatura.',
+        'error',
+      )
+    } finally {
+      setOpeningPortal(false)
+    }
+  }
 
   const {
     register,
@@ -393,6 +424,53 @@ export function AccountPage() {
             </Button>
           </div>
         </form>
+      </article>
+
+      <article className="rounded-2xl border border-line bg-surface p-4 text-ink md:p-6">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CreditCard size={18} className="text-accent" aria-hidden="true" />
+              <h2 className="text-xl font-semibold leading-[1.2]">Assinatura</h2>
+            </div>
+            <span className="rounded-full border border-line bg-canvas px-3 py-1 text-xs font-medium text-forest">
+              {subscriptionStatusLabel}
+            </span>
+          </div>
+
+          <div className="space-y-1 text-sm text-muted">
+            {subscriptionPlan ? (
+              <p className="text-ink">
+                <strong className="font-semibold">{subscriptionPlan.name}</strong> —{' '}
+                {subscriptionPlan.priceFormatted}
+                {subscriptionPlan.intervalLabel}
+              </p>
+            ) : (
+              <p className="text-ink">
+                <strong className="font-semibold">Acesso vinculado à clínica</strong>
+              </p>
+            )}
+            {profile?.subscriptionStatus === 'legacy' ? (
+              <p>Sua conta já estava cadastrada e possui acesso liberado.</p>
+            ) : renewalDateLabel ? (
+              <p>Próxima renovação prevista: {renewalDateLabel}.</p>
+            ) : null}
+          </div>
+
+          {profile?.stripeCustomerId ? (
+            <div>
+              <Button
+                type="button"
+                variant="secondary"
+                isLoading={openingPortal}
+                onClick={() => void onOpenBillingPortal()}
+              >
+                <ExternalLink size={15} aria-hidden="true" />
+                Gerenciar assinatura e faturas
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </article>
 
       <article className="rounded-2xl border border-line bg-surface p-4 text-ink md:p-6">

@@ -6,7 +6,7 @@ export const WHATSAPP_MESSAGE = 'Olá! Vim pela página do Fluxo e gostaria de s
 
 export const PRICE_PLACEHOLDER = 'R$ —'
 export const PRICE_SUFFIX = '/mês'
-export const PRICE_NOTE = 'Valores em breve'
+export const PRICE_NOTE = 'Cancele quando quiser'
 
 export type LandingPlan = {
   id: 'autonomo' | 'empresa'
@@ -23,7 +23,7 @@ export const PLANS: readonly LandingPlan[] = [
     id: 'autonomo',
     name: 'Autônomo',
     description: 'Para quem atende por conta própria.',
-    price: PRICE_PLACEHOLDER,
+    price: 'R$ 59,90',
     badge: null,
     highlighted: false,
     features: [
@@ -41,7 +41,7 @@ export const PLANS: readonly LandingPlan[] = [
     id: 'empresa',
     name: 'Empresa',
     description: 'Para clínicas com fisioterapeutas na equipe.',
-    price: PRICE_PLACEHOLDER,
+    price: 'R$ 169,90',
     badge: 'Para equipes',
     highlighted: true,
     features: [

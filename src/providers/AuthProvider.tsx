@@ -7,6 +7,7 @@ import { fetchProfile, setActiveSpace, signOut as authSignOut } from '@/services
 import { fetchMembership } from '@/services/team.service'
 import { isPendingTherapist } from '@/lib/accountAccess'
 import { apagarTodosRascunhos } from '@/lib/rascunhosLocais'
+import { hasActiveSubscriptionAccess } from '@/lib/subscriptionPlans'
 import { AuthContext, type AuthContextValue } from '@/hooks/useAuth'
 import type { AccountSpace, ClinicProfile, Membership } from '@/types/account'
 
@@ -137,13 +138,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       profile,
       membership,
       isLoading: !sessionLoaded || profileLoading,
-      // Fail-closed (D-03): pending or fisio-without-membership never enters the clinic.
+      // Fail-closed (D-03): pending, fisio-without-membership ou assinatura pendente nunca entra na clínica.
       isAuthenticated:
         !!session &&
         !!profile &&
         profile.isActive === true &&
-        !isPendingTherapist(profile.accountType, membership?.status) &&
-        !(profile.accountType === 'fisioterapeuta' && membership === null),
+        !isPendingTherapist(profile.realAccountType, membership?.status) &&
+        !(profile.realAccountType === 'fisioterapeuta' && membership === null) &&
+        hasActiveSubscriptionAccess(profile.realAccountType, profile.subscriptionStatus),
       signOut,
       reloadProfile,
       switchSpace,

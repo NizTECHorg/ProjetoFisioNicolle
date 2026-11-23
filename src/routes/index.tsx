@@ -8,6 +8,12 @@ import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { WaitingApprovalPage } from '@/pages/auth/WaitingApprovalPage'
 import { ChunkErrorBoundary, RouteFallback } from './RouteFallback'
 
+const SubscriptionCheckoutPage = lazy(() =>
+  import('@/pages/auth/SubscriptionCheckoutPage').then((m) => ({
+    default: m.SubscriptionCheckoutPage,
+  })),
+)
+
 const LandingPage = lazy(() =>
   import('@/pages/landing/LandingPage').then((m) => ({
     default: m.LandingPage,
@@ -73,6 +79,7 @@ export function AppRoutes() {
           {/* Público: verifyOtp por token_hash (confirm / recovery) — fora do GuestRoute */}
           <Route path="/auth/confirm" element={<AuthConfirmPage />} />
           <Route path="/aguardando" element={<WaitingApprovalPage />} />
+          <Route path="/assinatura" element={<SubscriptionCheckoutPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppShell />}>

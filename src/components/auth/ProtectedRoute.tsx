@@ -3,6 +3,7 @@ import { ShieldAlert } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { Button } from '@/components/ui/Button'
 import { isPendingTherapist, isRejectedAccount } from '@/lib/accountAccess'
+import { requiresSubscriptionCheckout } from '@/lib/subscriptionPlans'
 import { safeRedirectPath } from '@/lib/security'
 import type { ClinicProfile, Membership } from '@/types/account'
 
@@ -22,6 +23,11 @@ function shouldAwaitApproval(
     isPendingTherapist(profile?.accountType, membership?.status) ||
     (profile?.accountType === 'fisioterapeuta' && membership === null && profile.isActive)
   )
+}
+
+function shouldPaySubscription(profile: ClinicProfile | null): boolean {
+  if (!profile || !profile.isActive) return false
+  return requiresSubscriptionCheckout(profile.realAccountType, profile.subscriptionStatus)
 }
 
 function AccountWithoutProfile() {
@@ -101,6 +107,10 @@ export function ProtectedRoute() {
     return <Navigate to="/aguardando" replace />
   }
 
+  if (shouldPaySubscription(profile)) {
+    return <Navigate to="/assinatura" replace />
+  }
+
   if (!isAuthenticated) {
     return <InactiveSessionCard profile={profile} membership={membership} />
   }
@@ -125,6 +135,10 @@ export function GuestRoute() {
 
   if (shouldAwaitApproval(profile, membership)) {
     return <Navigate to="/aguardando" replace />
+  }
+
+  if (shouldPaySubscription(profile)) {
+    return <Navigate to="/assinatura" replace />
   }
 
   if (session && !isAuthenticated) {
