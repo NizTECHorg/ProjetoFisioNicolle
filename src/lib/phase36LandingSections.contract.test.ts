@@ -67,7 +67,8 @@ test('REQ-47: planos', () => {
   ])
     has(src, s)
   lacks(src, 'R$')
-  for (const s of ['ilimitad', 'grátis', 'mais popular']) lacks(src.toLowerCase(), s)
+  // 'grátis' saiu da lista: os dois planos têm 7 dias de teste grátis.
+  for (const s of ['ilimitad', 'mais popular']) lacks(src.toLowerCase(), s)
 })
 
 test('REQ-47: faq', () => {

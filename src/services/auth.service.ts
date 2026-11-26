@@ -22,9 +22,19 @@ import {
   type RegisterFormData,
 } from '@/schemas/auth.schema'
 import { fetchMembership } from '@/services/team.service'
-import type { AccountSpace, AccountType, ClinicProfile } from '@/types/account'
+import type { AccountSpace, AccountType, ClinicProfile, SubscriptionStatus } from '@/types/account'
 
 const ACCOUNT_TYPES = new Set<AccountType>(['autonomo', 'empresa', 'fisioterapeuta'])
+const SUBSCRIPTION_STATUSES = new Set<SubscriptionStatus>([
+  'legacy',
+  'active',
+  'trialing',
+  'included',
+  'pending_payment',
+  'past_due',
+  'canceled',
+  'unpaid',
+])
 
 interface ProfileRow {
   id: string
@@ -36,6 +46,11 @@ interface ProfileRow {
   account_type: string | null
   active_space?: string | null
   crefito?: string | null
+  subscription_status?: string | null
+  subscription_plan?: string | null
+  stripe_customer_id?: string | null
+  stripe_subscription_id?: string | null
+  subscription_current_period_end?: string | null
   created_at: string
   updated_at: string
 }
@@ -58,7 +73,17 @@ function accountTypes(row: ProfileRow): Pick<ClinicProfile, 'accountType' | 'rea
   }
 }
 
+function mapSubscriptionStatus(value: string | null | undefined, accountType: AccountType): SubscriptionStatus {
+  if (value && SUBSCRIPTION_STATUSES.has(value as SubscriptionStatus)) {
+    return value as SubscriptionStatus
+  }
+  if (accountType === 'fisioterapeuta') return 'included'
+  // Compatibilidade: bancos ainda sem a coluna de assinatura mantêm acesso liberado.
+  return 'legacy'
+}
+
 function mapClinicProfile(row: ProfileRow): ClinicProfile {
+  const types = accountTypes(row)
   return {
     id: row.id,
     fullName: row.full_name ?? '',
@@ -66,8 +91,13 @@ function mapClinicProfile(row: ProfileRow): ClinicProfile {
     role: row.role,
     avatarUrl: row.avatar_url,
     isActive: row.is_active,
-    ...accountTypes(row),
+    ...types,
     crefito: row.crefito ?? '',
+    subscriptionStatus: mapSubscriptionStatus(row.subscription_status, types.realAccountType),
+    subscriptionPlan: row.subscription_plan ?? null,
+    stripeCustomerId: row.stripe_customer_id ?? null,
+    stripeSubscriptionId: row.stripe_subscription_id ?? null,
+    subscriptionCurrentPeriodEnd: row.subscription_current_period_end ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -122,14 +152,14 @@ export async function signInWithEmail(data: LoginFormData): Promise<void> {
 
 export async function signUpWithEmail(
   data: RegisterFormData,
-): Promise<{ needsEmailConfirmation: boolean }> {
+): Promise<{ needsEmailConfirmation: boolean; hasSession: boolean }> {
   const parsed = registerSchema.parse(data)
   const email = sanitizeEmail(parsed.email)
   const fullName = sanitizeText(parsed.fullName, 100)
 
   assertRateLimit([`auth:register:${email}`, 'auth:register:global'])
 
-  const { error } = await supabase.auth.signUp({
+  const { data: signUpData, error } = await supabase.auth.signUp({
     email,
     password: parsed.password,
     options: {
@@ -154,7 +184,8 @@ export async function signUpWithEmail(
   // de segurança e privacidade (LGPD), não vazamos para o cliente se o e-mail já existe.
   resetRateLimit(`auth:register:${email}`)
 
-  return { needsEmailConfirmation: true }
+  const hasSession = Boolean(signUpData.session)
+  return { needsEmailConfirmation: !hasSession, hasSession }
 }
 
 export async function signOut(): Promise<void> {
@@ -164,18 +195,33 @@ export async function signOut(): Promise<void> {
   }
 }
 
-const PROFILE_COLUMNS = 'id, full_name, email, role, avatar_url, is_active, account_type, crefito, created_at, updated_at'
+const PROFILE_COLUMNS =
+  'id, full_name, email, role, avatar_url, is_active, account_type, crefito, created_at, updated_at'
+const PROFILE_SUBSCRIPTION_COLUMNS =
+  'subscription_status, subscription_plan, stripe_customer_id, stripe_subscription_id, subscription_current_period_end'
 
 export async function fetchProfile(userId: string): Promise<ClinicProfile | null> {
   let { data, error } = await supabase
     .from('profiles')
-    .select(`${PROFILE_COLUMNS}, active_space`)
+    .select(`${PROFILE_COLUMNS}, active_space, ${PROFILE_SUBSCRIPTION_COLUMNS}`)
     .eq('id', userId)
     .maybeSingle()
 
-  // 42703 = coluna inexistente: o SQL do lado autônomo ainda não rodou. Entra sem ele.
+  // 42703 = coluna inexistente: faz fallback progressivo caso alguma migração ainda não tenha rodado.
   if (error?.code === '42703') {
-    ;({ data, error } = await supabase.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle())
+    ;({ data, error } = await supabase
+      .from('profiles')
+      .select(`${PROFILE_COLUMNS}, active_space`)
+      .eq('id', userId)
+      .maybeSingle())
+  }
+
+  if (error?.code === '42703') {
+    ;({ data, error } = await supabase
+      .from('profiles')
+      .select(PROFILE_COLUMNS)
+      .eq('id', userId)
+      .maybeSingle())
   }
 
   if (error || !data) {

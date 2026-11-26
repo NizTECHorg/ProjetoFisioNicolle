@@ -13,6 +13,7 @@ dist-ssr
 # Supabase CLI (SQL scripts, migrations e config na raiz — não ignore src/lib/supabase/)
 /supabase/*
 !/supabase/functions/
+!/supabase/migrations/
 
 # Logs
 *.log

@@ -1,7 +1,7 @@
 import { Gift, Users } from 'lucide-react'
 import { CheckItem, Reveal, SectionHeading, WaveDivider } from './LandingUi'
 import { LinkButton, WhatsAppLink } from './LinkButton'
-import { PLANS, PRICE_SUFFIX, TRIAL_DAYS, TRIAL_LABEL } from './landing.config'
+import { PLANS, PRICE_NOTE, PRICE_SUFFIX, TRIAL_DAYS, TRIAL_LABEL } from './landing.config'
 
 export function PlansSection() {
   return (
@@ -48,6 +48,7 @@ export function PlansSection() {
                   {plan.price}
                 </span>
                 <span className="text-sm text-muted">{PRICE_SUFFIX}</span>
+                <span className="text-sm text-muted max-sm:hidden">· {PRICE_NOTE}</span>
               </div>
               <p className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-[#1e3a8a] max-sm:px-2 max-sm:py-0.5 max-sm:text-[11px]">
                 <Gift size={14} aria-hidden="true" className="shrink-0" />

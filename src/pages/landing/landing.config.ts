@@ -5,7 +5,8 @@ export const WHATSAPP_NUMBER = '5511927162828'
 export const WHATSAPP_MESSAGE = 'Olá! Vim pela página do Fluxo e gostaria de saber mais.'
 
 export const PRICE_SUFFIX = '/mês'
-// Período de teste grátis antes da primeira cobrança (a cobrança em si ainda não existe no app).
+export const PRICE_NOTE = 'Cancele quando quiser'
+// Período de teste grátis antes da primeira cobrança.
 export const TRIAL_DAYS = 7
 export const TRIAL_LABEL = `${TRIAL_DAYS} dias grátis`
 export const TRIAL_NOTE = `Teste grátis por ${TRIAL_DAYS} dias. Só paga depois, se quiser continuar.`
