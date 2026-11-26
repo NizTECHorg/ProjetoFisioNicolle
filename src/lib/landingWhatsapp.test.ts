@@ -7,7 +7,7 @@ import {
   CREATOR_ROLE,
   INSTAGRAM_URL,
   PLANS,
-  PRICE_PLACEHOLDER,
+  TRIAL_DAYS,
   WHATSAPP_MESSAGE,
   WHATSAPP_NUMBER,
 } from '../pages/landing/landing.config.ts'
@@ -41,8 +41,8 @@ test('config — WhatsApp', () => {
 
 test('config — planos', () => {
   deepEqual(PLANS.map((p) => p.id), ['autonomo', 'empresa'])
-  for (const p of PLANS) equal(p.price, PRICE_PLACEHOLDER)
-  equal(PRICE_PLACEHOLDER, 'R$ —')
+  deepEqual(PLANS.map((p) => p.price), ['R$ 59,90', 'R$ 169,90'])
+  equal(TRIAL_DAYS, 7)
   const text = JSON.stringify(PLANS).toLowerCase()
   for (const banned of ['ilimitad', 'grátis', 'gratis', 'teste grátis', '100%']) {
     ok(!text.includes(banned), banned)

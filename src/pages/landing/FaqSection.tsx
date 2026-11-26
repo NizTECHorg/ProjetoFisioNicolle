@@ -32,7 +32,7 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: 'Quanto custa? Existe período de teste?',
-    a: 'Os valores dos planos Autônomo e Empresa serão divulgados em breve. Fale com a gente pelo WhatsApp para saber das condições atuais.',
+    a: 'Sim, os dois planos têm 7 dias de teste grátis: você usa tudo e só paga depois, se quiser continuar. Depois do teste, o plano Autônomo custa R$ 59,90 por mês e o plano Empresa, R$ 169,90 por mês. Ficou alguma dúvida? Fale com a gente pelo WhatsApp.',
     whatsapp: true,
   },
   {

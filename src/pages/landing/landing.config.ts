@@ -4,9 +4,11 @@
 export const WHATSAPP_NUMBER = '5511927162828'
 export const WHATSAPP_MESSAGE = 'Olá! Vim pela página do Fluxo e gostaria de saber mais.'
 
-export const PRICE_PLACEHOLDER = 'R$ —'
 export const PRICE_SUFFIX = '/mês'
-export const PRICE_NOTE = 'Valores em breve'
+// Período de teste grátis antes da primeira cobrança (a cobrança em si ainda não existe no app).
+export const TRIAL_DAYS = 7
+export const TRIAL_LABEL = `${TRIAL_DAYS} dias grátis`
+export const TRIAL_NOTE = `Teste grátis por ${TRIAL_DAYS} dias. Só paga depois, se quiser continuar.`
 
 export type LandingPlan = {
   id: 'autonomo' | 'empresa'
@@ -23,7 +25,7 @@ export const PLANS: readonly LandingPlan[] = [
     id: 'autonomo',
     name: 'Autônomo',
     description: 'Para quem atende por conta própria.',
-    price: PRICE_PLACEHOLDER,
+    price: 'R$ 59,90',
     badge: null,
     highlighted: false,
     features: [
@@ -41,7 +43,7 @@ export const PLANS: readonly LandingPlan[] = [
     id: 'empresa',
     name: 'Empresa',
     description: 'Para clínicas com fisioterapeutas na equipe.',
-    price: PRICE_PLACEHOLDER,
+    price: 'R$ 169,90',
     badge: 'Para equipes',
     highlighted: true,
     features: [

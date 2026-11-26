@@ -1,7 +1,7 @@
-import { Users } from 'lucide-react'
+import { Gift, Users } from 'lucide-react'
 import { CheckItem, Reveal, SectionHeading, WaveDivider } from './LandingUi'
 import { LinkButton, WhatsAppLink } from './LinkButton'
-import { PLANS, PRICE_NOTE, PRICE_SUFFIX } from './landing.config'
+import { PLANS, PRICE_SUFFIX, TRIAL_DAYS, TRIAL_LABEL } from './landing.config'
 
 export function PlansSection() {
   return (
@@ -18,7 +18,7 @@ export function PlansSection() {
             id="lp-planos-title"
             eyebrow="Planos"
             title="Escolha o jeito que combina com a sua prática"
-            intro="Valores em breve. Comece agora e fale com a gente para saber das condições."
+            intro={`Os dois planos começam com ${TRIAL_DAYS} dias grátis. Você usa tudo e só paga depois, se quiser continuar.`}
             tone="dark"
           />
         </Reveal>
@@ -48,8 +48,12 @@ export function PlansSection() {
                   {plan.price}
                 </span>
                 <span className="text-sm text-muted">{PRICE_SUFFIX}</span>
-                <span className="text-sm text-muted max-sm:hidden">· {PRICE_NOTE}</span>
               </div>
+              <p className="inline-flex items-center gap-1.5 self-start rounded-full bg-accent-soft px-3 py-1 text-sm font-semibold text-[#1e3a8a] max-sm:px-2 max-sm:py-0.5 max-sm:text-[11px]">
+                <Gift size={14} aria-hidden="true" className="shrink-0" />
+                {TRIAL_LABEL}, depois {plan.price}
+                {PRICE_SUFFIX}
+              </p>
               <ul className="flex flex-col gap-2 max-sm:gap-1.5 max-sm:[&_li]:gap-2 max-sm:[&_li>span:first-child]:h-5 max-sm:[&_li>span:first-child]:w-5 max-sm:[&_li>span:last-child]:text-xs">
                 {plan.features.map((feature) =>
                   feature.teamOnly ? (
@@ -71,7 +75,7 @@ export function PlansSection() {
                   fullWidth
                   variant={plan.highlighted ? 'primary' : 'secondary'}
                 >
-                  Começar agora
+                  Começar teste grátis
                 </LinkButton>
               </div>
             </Reveal>
