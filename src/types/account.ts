@@ -97,6 +97,7 @@ export interface ClinicProfile {
   stripeCustomerId: string | null
   stripeSubscriptionId: string | null
   subscriptionCurrentPeriodEnd: string | null
+  hasUsedTrial: boolean
   createdAt: string
   updatedAt: string
 }

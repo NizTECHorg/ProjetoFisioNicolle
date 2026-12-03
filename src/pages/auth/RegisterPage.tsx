@@ -159,13 +159,15 @@ export function RegisterPage() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-semibold text-ink">{selectedPlan.name}</span>
               <span className="font-bold text-forest">
-                {selectedPlan.priceFormatted}
+                7 dias grátis · depois {selectedPlan.priceFormatted}
                 {selectedPlan.intervalLabel}
               </span>
             </div>
-            <p className="mt-1 text-xs leading-5 text-muted">
-              Após criar sua conta e entrar, você será direcionado ao checkout seguro do Stripe para
-              ativar o plano.
+            <p className="mt-1.5 text-xs leading-5 text-muted">
+              Ao concluir o cadastro e entrar, você informa o cartão no checkout seguro da Stripe (R$
+              0 hoje) e usa o plano por 7 dias grátis. Se não cancelar antes do fim do teste em Minha
+              conta → Gerenciar assinatura e faturas, a mensalidade de {selectedPlan.priceFormatted} é
+              cobrada automaticamente.
             </p>
           </div>
         )}

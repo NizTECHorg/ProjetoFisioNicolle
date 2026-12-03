@@ -9,7 +9,7 @@ export const PRICE_NOTE = 'Cancele quando quiser'
 // Período de teste grátis antes da primeira cobrança.
 export const TRIAL_DAYS = 7
 export const TRIAL_LABEL = `${TRIAL_DAYS} dias grátis`
-export const TRIAL_NOTE = `Teste grátis por ${TRIAL_DAYS} dias. Só paga depois, se quiser continuar.`
+export const TRIAL_NOTE = `Teste grátis por ${TRIAL_DAYS} dias com cartão cadastrado no início (R$ 0 hoje). Se não cancelar antes do fim do teste, a mensalidade é cobrada automaticamente.`
 
 export type LandingPlan = {
   id: 'autonomo' | 'empresa'

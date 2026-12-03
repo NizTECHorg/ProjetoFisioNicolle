@@ -3,11 +3,14 @@ import { equal } from 'node:assert/strict'
 import {
   getPlanForAccountType,
   hasActiveSubscriptionAccess,
+  isEligibleForFreeTrial,
   requiresSubscriptionCheckout,
   SUBSCRIPTION_PLANS,
+  TRIAL_PERIOD_DAYS,
 } from './subscriptionPlans.ts'
 
-test('valores dos planos: autonomo R$ 59,90 e empresa R$ 169,90', () => {
+test('valores dos planos: autonomo R$ 59,90 e empresa R$ 169,90 com 7 dias grátis', () => {
+  equal(TRIAL_PERIOD_DAYS, 7)
   equal(SUBSCRIPTION_PLANS.autonomo.amountCents, 5990)
   equal(SUBSCRIPTION_PLANS.autonomo.priceFormatted, 'R$ 59,90')
   equal(SUBSCRIPTION_PLANS.empresa.amountCents, 16990)
@@ -40,4 +43,53 @@ test('fisioterapeuta vinculado à clínica não paga assinatura individual', () 
   equal(hasActiveSubscriptionAccess('fisioterapeuta', 'pending_payment'), true)
   equal(hasActiveSubscriptionAccess('fisioterapeuta', 'included'), true)
   equal(requiresSubscriptionCheckout('fisioterapeuta', 'pending_payment'), false)
+})
+
+test('elegibilidade ao teste grátis de 7 dias: só primeira assinatura elegível, nunca na reassinatura', () => {
+  equal(
+    isEligibleForFreeTrial({
+      accountType: 'autonomo',
+      subscriptionStatus: 'pending_payment',
+      hasUsedTrial: false,
+      stripeSubscriptionId: null,
+    }),
+    true,
+  )
+  equal(
+    isEligibleForFreeTrial({
+      accountType: 'empresa',
+      subscriptionStatus: 'pending_payment',
+      hasUsedTrial: false,
+      stripeSubscriptionId: null,
+    }),
+    true,
+  )
+  // Conta cancelada / que já usou o teste NÃO recebe outro período grátis
+  equal(
+    isEligibleForFreeTrial({
+      accountType: 'autonomo',
+      subscriptionStatus: 'canceled',
+      hasUsedTrial: true,
+      stripeSubscriptionId: 'sub_123',
+    }),
+    false,
+  )
+  equal(
+    isEligibleForFreeTrial({
+      accountType: 'empresa',
+      subscriptionStatus: 'pending_payment',
+      hasUsedTrial: true,
+      stripeSubscriptionId: null,
+    }),
+    false,
+  )
+  equal(
+    isEligibleForFreeTrial({
+      accountType: 'fisioterapeuta',
+      subscriptionStatus: 'pending_payment',
+      hasUsedTrial: false,
+      stripeSubscriptionId: null,
+    }),
+    false,
+  )
 })

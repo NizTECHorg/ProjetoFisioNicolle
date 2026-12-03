@@ -18,7 +18,7 @@ export function PlansSection() {
             id="lp-planos-title"
             eyebrow="Planos"
             title="Escolha o jeito que combina com a sua prática"
-            intro={`Os dois planos começam com ${TRIAL_DAYS} dias grátis. Você usa tudo e só paga depois, se quiser continuar.`}
+            intro={`Os dois planos começam com ${TRIAL_DAYS} dias grátis com cartão cadastrado no início. Se não cancelar antes do fim do teste, a primeira mensalidade é cobrada automaticamente.`}
             tone="dark"
           />
         </Reveal>

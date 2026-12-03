@@ -1,11 +1,11 @@
 /**
- * stripe-webhook — Recebe eventos do Stripe para manter public.profiles sincronizado
- * em renovações, pagamentos pendentes e cancelamentos de assinatura.
+ * stripe-webhook — Recebe eventos da Stripe para manter public.profiles sincronizado
+ * durante o teste grátis de 7 dias, na primeira cobrança, renovações, falhas e cancelamentos.
  *
  * Deploy sem JWT: npx supabase functions deploy stripe-webhook --no-verify-jwt
  * Secrets necessários:
  * - STRIPE_WEBHOOK_SECRET (whsec_... configurado no Dashboard do Stripe)
- * - STRIPE_SECRET_KEY (opcional — usado para buscar current_period_end quando necessário)
+ * - STRIPE_SECRET_KEY (usado para consultar o status exato da assinatura em checkout/invoice)
  */
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
@@ -84,6 +84,7 @@ function mapStripeStatus(status: unknown): string {
       return 'past_due'
     case 'canceled':
     case 'incomplete_expired':
+    case 'paused':
       return 'canceled'
     case 'unpaid':
       return 'unpaid'
@@ -97,21 +98,71 @@ function unixToIso(value: unknown): string | null {
   return new Date(value * 1000).toISOString()
 }
 
+async function fetchStripeSubscription(
+  subscriptionId: string | null,
+): Promise<Record<string, unknown> | null> {
+  const secret = Deno.env.get('STRIPE_SECRET_KEY')?.trim()
+  if (!secret || !subscriptionId) return null
+  try {
+    const res = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`,
+      { headers: { Authorization: `Bearer ${secret}` } },
+    )
+    if (!res.ok) return null
+    return (await res.json()) as Record<string, unknown>
+  } catch {
+    return null
+  }
+}
+
+async function safeUpdate(
+  admin: SupabaseClient,
+  column: 'id' | 'stripe_subscription_id' | 'stripe_customer_id',
+  value: string,
+  patch: Record<string, unknown>,
+  onlyIfSubscriptionMatches?: string | null,
+) {
+  let query = admin.from('profiles').update(patch).eq(column, value)
+  if (onlyIfSubscriptionMatches && column !== 'stripe_subscription_id') {
+    query = query.or(
+      `stripe_subscription_id.is.null,stripe_subscription_id.eq.${onlyIfSubscriptionMatches}`,
+    )
+  }
+  const { error } = await query
+  if (error?.code === '42703' && 'has_used_trial' in patch) {
+    const fallbackPatch = { ...patch }
+    delete fallbackPatch.has_used_trial
+    let retry = admin.from('profiles').update(fallbackPatch).eq(column, value)
+    if (onlyIfSubscriptionMatches && column !== 'stripe_subscription_id') {
+      retry = retry.or(
+        `stripe_subscription_id.is.null,stripe_subscription_id.eq.${onlyIfSubscriptionMatches}`,
+      )
+    }
+    await retry
+  }
+}
+
 async function updateProfileBilling(
   admin: SupabaseClient,
   lookup: { userId?: string | null; customerId?: string | null; subscriptionId?: string | null },
   patch: Record<string, unknown>,
+  options?: { matchOnlyCurrentSubscription?: boolean },
 ) {
+  const guardSub = options?.matchOnlyCurrentSubscription ? lookup.subscriptionId : null
+  if (options?.matchOnlyCurrentSubscription && lookup.subscriptionId) {
+    await safeUpdate(admin, 'stripe_subscription_id', lookup.subscriptionId, patch)
+    return
+  }
   if (lookup.userId) {
-    await admin.from('profiles').update(patch).eq('id', lookup.userId)
+    await safeUpdate(admin, 'id', lookup.userId, patch, guardSub)
     return
   }
   if (lookup.subscriptionId) {
-    await admin.from('profiles').update(patch).eq('stripe_subscription_id', lookup.subscriptionId)
+    await safeUpdate(admin, 'stripe_subscription_id', lookup.subscriptionId, patch)
     return
   }
   if (lookup.customerId) {
-    await admin.from('profiles').update(patch).eq('stripe_customer_id', lookup.customerId)
+    await safeUpdate(admin, 'stripe_customer_id', lookup.customerId, patch, guardSub)
   }
 }
 
@@ -158,14 +209,26 @@ Deno.serve(async (req: Request) => {
     const paymentStatus = typeof obj.payment_status === 'string' ? obj.payment_status : ''
 
     if (paymentStatus === 'paid' || paymentStatus === 'no_payment_required') {
+      const sub = await fetchStripeSubscription(subscriptionId)
+      const resolvedStatus = sub
+        ? mapStripeStatus(sub.status)
+        : paymentStatus === 'no_payment_required' || metadata.trial_applied === 'true'
+          ? 'trialing'
+          : 'active'
+      const periodEnd = sub
+        ? (unixToIso(sub.current_period_end) ?? unixToIso(sub.trial_end))
+        : null
+
       await updateProfileBilling(
         admin,
         { userId, customerId, subscriptionId },
         {
-          subscription_status: 'active',
+          subscription_status: resolvedStatus,
+          has_used_trial: true,
           ...(plan ? { subscription_plan: plan } : {}),
           ...(customerId ? { stripe_customer_id: customerId } : {}),
           ...(subscriptionId ? { stripe_subscription_id: subscriptionId } : {}),
+          ...(periodEnd ? { subscription_current_period_end: periodEnd } : {}),
         },
       )
     }
@@ -178,13 +241,20 @@ Deno.serve(async (req: Request) => {
     const subscriptionId = typeof obj.id === 'string' ? obj.id : null
     const plan = typeof metadata.account_type === 'string' ? metadata.account_type : undefined
     const status = mapStripeStatus(obj.status)
-    const periodEnd = unixToIso(obj.current_period_end)
+    const periodEnd = unixToIso(obj.current_period_end) ?? unixToIso(obj.trial_end)
+    const markTrialUsed =
+      status === 'trialing' ||
+      status === 'active' ||
+      status === 'past_due' ||
+      status === 'canceled' ||
+      status === 'unpaid'
 
     await updateProfileBilling(
       admin,
       { userId, customerId, subscriptionId },
       {
         subscription_status: status,
+        ...(markTrialUsed ? { has_used_trial: true } : {}),
         ...(plan ? { subscription_plan: plan } : {}),
         ...(customerId ? { stripe_customer_id: customerId } : {}),
         ...(subscriptionId ? { stripe_subscription_id: subscriptionId } : {}),
@@ -196,10 +266,12 @@ Deno.serve(async (req: Request) => {
     const customerId = typeof obj.customer === 'string' ? obj.customer : null
     const subscriptionId = typeof obj.id === 'string' ? obj.id : null
 
+    // Só cancela se ainda corresponder à assinatura ativa no perfil (não sobrescreve reassinatura nova).
     await updateProfileBilling(
       admin,
       { userId, customerId, subscriptionId },
-      { subscription_status: 'canceled' },
+      { subscription_status: 'canceled', has_used_trial: true },
+      { matchOnlyCurrentSubscription: true },
     )
   } else if (eventType === 'invoice.payment_failed') {
     const customerId = typeof obj.customer === 'string' ? obj.customer : null
@@ -209,10 +281,14 @@ Deno.serve(async (req: Request) => {
       admin,
       { customerId, subscriptionId },
       { subscription_status: 'past_due' },
+      { matchOnlyCurrentSubscription: Boolean(subscriptionId) },
     )
   } else if (eventType === 'invoice.paid') {
     const customerId = typeof obj.customer === 'string' ? obj.customer : null
     const subscriptionId = typeof obj.subscription === 'string' ? obj.subscription : null
+    const amountPaid = typeof obj.amount_paid === 'number' ? obj.amount_paid : 0
+    const billingReason = typeof obj.billing_reason === 'string' ? obj.billing_reason : ''
+
     const lines = obj.lines && typeof obj.lines === 'object' ? (obj.lines as Record<string, unknown>) : null
     const firstLine =
       lines && Array.isArray(lines.data) && lines.data[0] && typeof lines.data[0] === 'object'
@@ -222,15 +298,29 @@ Deno.serve(async (req: Request) => {
       firstLine?.period && typeof firstLine.period === 'object'
         ? (firstLine.period as Record<string, unknown>)
         : null
-    const periodEnd = unixToIso(period?.end)
+    let periodEnd = unixToIso(period?.end)
+
+    // Fatura R$ 0 na criação de um teste grátis mantém 'trialing' em vez de sobrescrever para 'active'.
+    let nextStatus = 'active'
+    if (amountPaid === 0 && billingReason === 'subscription_create') {
+      const sub = await fetchStripeSubscription(subscriptionId)
+      if (sub) {
+        nextStatus = mapStripeStatus(sub.status)
+        periodEnd = unixToIso(sub.current_period_end) ?? unixToIso(sub.trial_end) ?? periodEnd
+      } else {
+        nextStatus = 'trialing'
+      }
+    }
 
     await updateProfileBilling(
       admin,
       { customerId, subscriptionId },
       {
-        subscription_status: 'active',
+        subscription_status: nextStatus,
+        has_used_trial: true,
         ...(periodEnd ? { subscription_current_period_end: periodEnd } : {}),
       },
+      { matchOnlyCurrentSubscription: Boolean(subscriptionId) },
     )
   }
 

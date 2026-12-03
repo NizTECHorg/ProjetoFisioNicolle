@@ -32,7 +32,7 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: 'Quanto custa? Existe período de teste?',
-    a: 'Sim, os dois planos têm 7 dias de teste grátis: você usa tudo e só paga depois, se quiser continuar. Depois do teste, o plano Autônomo custa R$ 59,90 por mês e o plano Empresa, R$ 169,90 por mês. Ficou alguma dúvida? Fale com a gente pelo WhatsApp.',
+    a: 'Sim, os dois planos têm 7 dias de teste grátis na primeira assinatura: você cadastra o cartão no início (R$ 0 hoje) e usa tudo durante os 7 dias. Se não cancelar antes do fim do teste em Minha conta → Gerenciar assinatura e faturas, a primeira mensalidade é cobrada automaticamente (R$ 59,90 por mês no Autônomo ou R$ 169,90 por mês no Empresa). Se cancelar, seus registros continuam salvos caso queira voltar a assinar depois. Ficou alguma dúvida? Fale com a gente pelo WhatsApp.',
     whatsapp: true,
   },
   {

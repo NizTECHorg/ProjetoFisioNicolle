@@ -51,6 +51,7 @@ interface ProfileRow {
   stripe_customer_id?: string | null
   stripe_subscription_id?: string | null
   subscription_current_period_end?: string | null
+  has_used_trial?: boolean | null
   created_at: string
   updated_at: string
 }
@@ -98,6 +99,7 @@ function mapClinicProfile(row: ProfileRow): ClinicProfile {
     stripeCustomerId: row.stripe_customer_id ?? null,
     stripeSubscriptionId: row.stripe_subscription_id ?? null,
     subscriptionCurrentPeriodEnd: row.subscription_current_period_end ?? null,
+    hasUsedTrial: Boolean(row.has_used_trial) || Boolean(row.stripe_subscription_id),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -197,8 +199,10 @@ export async function signOut(): Promise<void> {
 
 const PROFILE_COLUMNS =
   'id, full_name, email, role, avatar_url, is_active, account_type, crefito, created_at, updated_at'
-const PROFILE_SUBSCRIPTION_COLUMNS =
+const PROFILE_SUBSCRIPTION_COLUMNS_BASE =
   'subscription_status, subscription_plan, stripe_customer_id, stripe_subscription_id, subscription_current_period_end'
+const PROFILE_SUBSCRIPTION_COLUMNS =
+  `${PROFILE_SUBSCRIPTION_COLUMNS_BASE}, has_used_trial`
 
 export async function fetchProfile(userId: string): Promise<ClinicProfile | null> {
   let { data, error } = await supabase
@@ -208,6 +212,14 @@ export async function fetchProfile(userId: string): Promise<ClinicProfile | null
     .maybeSingle()
 
   // 42703 = coluna inexistente: faz fallback progressivo caso alguma migração ainda não tenha rodado.
+  if (error?.code === '42703') {
+    ;({ data, error } = await supabase
+      .from('profiles')
+      .select(`${PROFILE_COLUMNS}, active_space, ${PROFILE_SUBSCRIPTION_COLUMNS_BASE}`)
+      .eq('id', userId)
+      .maybeSingle())
+  }
+
   if (error?.code === '42703') {
     ;({ data, error } = await supabase
       .from('profiles')

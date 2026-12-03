@@ -1,6 +1,13 @@
 /**
- * stripe-checkout — Cria sessões de Stripe Checkout (Autônomo R$ 59,90 | Empresa R$ 169,90),
- * verifica conclusão do pagamento no retorno e gera links do Portal de Cobrança Stripe.
+ * stripe-checkout — Cria sessões de Stripe Checkout com 7 dias grátis na primeira assinatura
+ * elegível (Autônomo R$ 59,90/mês | Empresa R$ 169,90/mês), verifica conclusão do pagamento/teste
+ * no retorno e gera links do Portal de Cobrança Stripe.
+ *
+ * Regras:
+ * - Primeira assinatura elegível: envia subscription_data[trial_period_days]=7 + payment_method_collection=always
+ *   (cartão cadastrado no início, R$ 0 hoje, cobrança automática após 7 dias se não cancelar).
+ * - Reassinatura na mesma conta (has_used_trial = true ou assinatura anterior na Stripe):
+ *   NÃO envia trial_period_days — cobra imediatamente e recupera acesso a todos os registros salvos.
  *
  * Secrets necessários no Supabase:
  * - STRIPE_SECRET_KEY (obrigatório)
@@ -15,6 +22,7 @@ const corsHeaders: Record<string, string> = {
 }
 
 const DEFAULT_APP_URL = 'https://fluxofisio.vercel.app'
+const TRIAL_PERIOD_DAYS = 7
 
 const PLAN_CONFIG = {
   autonomo: {
@@ -118,6 +126,20 @@ function unixToIso(value: unknown): string | null {
   return new Date(value * 1000).toISOString()
 }
 
+async function customerHasPriorSubscription(
+  secretKey: string,
+  customerId: string,
+): Promise<boolean> {
+  if (!customerId) return false
+  const res = await stripeRequest(
+    secretKey,
+    'GET',
+    `/subscriptions?customer=${encodeURIComponent(customerId)}&status=all&limit=1`,
+  )
+  if (!res.ok) return false
+  return Array.isArray(res.data.data) && res.data.data.length > 0
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -157,13 +179,23 @@ Deno.serve(async (req: Request) => {
   const returnOrigin = resolveReturnOrigin(body.returnOrigin)
   const admin = createAdminClient()
 
-  const { data: profile, error: profileError } = await admin
+  let { data: profile, error: profileError } = await admin
     .from('profiles')
     .select(
-      'id, full_name, email, account_type, subscription_status, subscription_plan, stripe_customer_id, stripe_subscription_id',
+      'id, full_name, email, account_type, subscription_status, subscription_plan, stripe_customer_id, stripe_subscription_id, has_used_trial',
     )
     .eq('id', user.id)
     .maybeSingle()
+
+  if (profileError?.code === '42703') {
+    ;({ data: profile, error: profileError } = await admin
+      .from('profiles')
+      .select(
+        'id, full_name, email, account_type, subscription_status, subscription_plan, stripe_customer_id, stripe_subscription_id',
+      )
+      .eq('id', user.id)
+      .maybeSingle())
+  }
 
   if (profileError || !profile) {
     return jsonResponse(
@@ -172,7 +204,7 @@ Deno.serve(async (req: Request) => {
     )
   }
 
-  // 1) Portal do cliente Stripe (gerenciar assinatura / faturas)
+  // 1) Portal do cliente Stripe (gerenciar assinatura / cancelar / faturas)
   if (action === 'portal') {
     const customerId = typeof profile.stripe_customer_id === 'string' ? profile.stripe_customer_id : ''
     if (!customerId) {
@@ -198,7 +230,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ url: portalRes.data.url })
   }
 
-  // 2) Verificação imediata da sessão no retorno do Stripe Checkout
+  // 2) Verificação imediata da sessão no retorno do Stripe Checkout (teste grátis ou cobrança)
   if (action === 'verify-session') {
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : ''
     if (!sessionId || !sessionId.startsWith('cs_') || sessionId.length > 200) {
@@ -242,13 +274,13 @@ Deno.serve(async (req: Request) => {
     const subStatus = typeof subscriptionObj?.status === 'string' ? subscriptionObj.status : ''
     const paymentStatus = typeof session.payment_status === 'string' ? session.payment_status : ''
 
-    const isPaid =
+    const isPaidOrTrial =
       paymentStatus === 'paid' ||
       paymentStatus === 'no_payment_required' ||
       subStatus === 'active' ||
       subStatus === 'trialing'
 
-    if (!isPaid) {
+    if (!isPaidOrTrial) {
       return jsonResponse({
         active: false,
         paymentStatus,
@@ -256,7 +288,11 @@ Deno.serve(async (req: Request) => {
       })
     }
 
-    const nextStatus = subStatus === 'trialing' ? 'trialing' : 'active'
+    const nextStatus =
+      subStatus === 'trialing' ||
+      (!subStatus && paymentStatus === 'no_payment_required' && metadata.trial_applied === 'true')
+        ? 'trialing'
+        : 'active'
     const customerId =
       typeof session.customer === 'string'
         ? session.customer
@@ -269,18 +305,30 @@ Deno.serve(async (req: Request) => {
         : typeof profile.account_type === 'string'
           ? profile.account_type
           : 'autonomo'
-    const periodEnd = unixToIso(subscriptionObj?.current_period_end)
+    const periodEnd =
+      unixToIso(subscriptionObj?.current_period_end) ?? unixToIso(subscriptionObj?.trial_end)
 
-    const { error: updateError } = await admin
+    const updatePayload: Record<string, unknown> = {
+      subscription_status: nextStatus,
+      subscription_plan: plan,
+      stripe_customer_id: customerId,
+      stripe_subscription_id: subId,
+      subscription_current_period_end: periodEnd,
+      has_used_trial: true,
+    }
+
+    let { error: updateError } = await admin
       .from('profiles')
-      .update({
-        subscription_status: nextStatus,
-        subscription_plan: plan,
-        stripe_customer_id: customerId,
-        stripe_subscription_id: subId,
-        subscription_current_period_end: periodEnd,
-      })
+      .update(updatePayload)
       .eq('id', user.id)
+
+    if (updateError?.code === '42703') {
+      delete updatePayload.has_used_trial
+      ;({ error: updateError } = await admin
+        .from('profiles')
+        .update(updatePayload)
+        .eq('id', user.id))
+    }
 
     if (updateError) {
       return jsonResponse(
@@ -296,7 +344,7 @@ Deno.serve(async (req: Request) => {
     })
   }
 
-  // 3) Criar sessão de Stripe Checkout (assinatura mensal)
+  // 3) Criar sessão de Stripe Checkout (assinatura mensal com 7 dias grátis na 1ª assinatura elegível)
   const accountType = typeof profile.account_type === 'string' ? profile.account_type : 'autonomo'
   const currentStatus =
     typeof profile.subscription_status === 'string' ? profile.subscription_status : 'pending_payment'
@@ -344,12 +392,33 @@ Deno.serve(async (req: Request) => {
       .eq('id', user.id)
   }
 
+  // Elegibilidade ao período de teste de 7 dias: somente na primeira assinatura da conta.
+  const hasUsedTrialFlag = Boolean((profile as Record<string, unknown>).has_used_trial)
+  const hasStoredSubscription =
+    typeof profile.stripe_subscription_id === 'string' &&
+    profile.stripe_subscription_id.trim().length > 0
+  let eligibleForTrial = !hasUsedTrialFlag && !hasStoredSubscription
+
+  if (eligibleForTrial && customerId) {
+    const hadPrior = await customerHasPriorSubscription(stripeSecret, customerId)
+    if (hadPrior) {
+      eligibleForTrial = false
+      await admin
+        .from('profiles')
+        .update({ has_used_trial: true })
+        .eq('id', user.id)
+        .then(() => {})
+        .catch(() => {})
+    }
+  }
+
   const checkoutParams = new URLSearchParams()
   checkoutParams.set('mode', 'subscription')
   checkoutParams.set('customer', customerId)
   checkoutParams.set('client_reference_id', user.id)
   checkoutParams.set('locale', 'pt-BR')
   checkoutParams.set('allow_promotion_codes', 'true')
+  checkoutParams.set('payment_method_collection', 'always')
   checkoutParams.set(
     'success_url',
     `${returnOrigin}/assinatura?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
@@ -357,8 +426,13 @@ Deno.serve(async (req: Request) => {
   checkoutParams.set('cancel_url', `${returnOrigin}/assinatura?checkout=canceled`)
   checkoutParams.set('metadata[supabase_user_id]', user.id)
   checkoutParams.set('metadata[account_type]', planKey)
+  checkoutParams.set('metadata[trial_applied]', eligibleForTrial ? 'true' : 'false')
   checkoutParams.set('subscription_data[metadata][supabase_user_id]', user.id)
   checkoutParams.set('subscription_data[metadata][account_type]', planKey)
+
+  if (eligibleForTrial) {
+    checkoutParams.set('subscription_data[trial_period_days]', String(TRIAL_PERIOD_DAYS))
+  }
 
   const configuredPriceId = Deno.env.get(plan.priceEnvKey)?.trim()
   if (configuredPriceId) {
@@ -394,5 +468,6 @@ Deno.serve(async (req: Request) => {
   return jsonResponse({
     url: sessionRes.data.url,
     sessionId: sessionRes.data.id,
+    trialApplied: eligibleForTrial,
   })
 })

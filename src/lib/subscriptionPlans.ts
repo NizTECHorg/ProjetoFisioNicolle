@@ -2,6 +2,8 @@ import type { AccountType, SubscriptionStatus } from '@/types/account'
 
 export type PaidPlanId = 'autonomo' | 'empresa'
 
+export const TRIAL_PERIOD_DAYS = 7
+
 export interface SubscriptionPlanInfo {
   id: PaidPlanId
   name: string
@@ -87,4 +89,16 @@ export function requiresSubscriptionCheckout(
 export function getPlanForAccountType(accountType: AccountType | null | undefined): SubscriptionPlanInfo | null {
   if (!isPaidAccountType(accountType)) return null
   return SUBSCRIPTION_PLANS[accountType]
+}
+
+export function isEligibleForFreeTrial(input: {
+  accountType: AccountType | null | undefined
+  subscriptionStatus: SubscriptionStatus | null | undefined
+  hasUsedTrial?: boolean | null
+  stripeSubscriptionId?: string | null
+}): boolean {
+  if (!isPaidAccountType(input.accountType)) return false
+  if (input.hasUsedTrial) return false
+  if (input.stripeSubscriptionId) return false
+  return input.subscriptionStatus === 'pending_payment'
 }

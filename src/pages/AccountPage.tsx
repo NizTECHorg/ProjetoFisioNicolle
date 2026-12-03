@@ -452,8 +452,19 @@ export function AccountPage() {
             )}
             {profile?.subscriptionStatus === 'legacy' ? (
               <p>Sua conta já estava cadastrada e possui acesso liberado.</p>
+            ) : profile?.subscriptionStatus === 'trialing' ? (
+              <p>
+                {renewalDateLabel
+                  ? `Seu período de teste grátis de 7 dias vai até ${renewalDateLabel}. Se não cancelar antes dessa data, a primeira mensalidade será cobrada automaticamente.`
+                  : 'Você está no período de teste grátis de 7 dias. Se não cancelar antes do fim do teste, a primeira mensalidade será cobrada automaticamente.'}
+              </p>
             ) : renewalDateLabel ? (
               <p>Próxima renovação prevista: {renewalDateLabel}.</p>
+            ) : null}
+            {profile?.stripeCustomerId ? (
+              <p className="text-xs text-muted">
+                Para cancelar sua assinatura, trocar o cartão ou ver recibos, acesse o portal abaixo.
+              </p>
             ) : null}
           </div>
 
